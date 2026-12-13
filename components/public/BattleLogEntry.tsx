@@ -2,16 +2,20 @@
 
 import Image from "next/image";
 import { motion } from "framer-motion";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Images } from "lucide-react";
+import { useRef, useState } from "react";
+import { formatFeedDate, type FeedCategory } from "@/lib/feed";
 import { cn, optimizeCloudinaryUrl } from "@/lib/utils";
-import { CATEGORY_META, type CategoryKey } from "./BattleLogIcons";
+import { CATEGORY_META } from "./BattleLogIcons";
 
 export interface FeedEntryData {
   id: string;
+  title?: string | null;
   content: string;
-  category: CategoryKey;
+  category: FeedCategory;
   entry_date: string;
   link_url: string | null;
-  /** Optional photo URLs (Cloudinary). Renders thumb strip + carousel when present. */
+  /** Ordered Cloudinary URLs. The first photo is the cover. */
   photos?: string[];
   /** Optional longer description shown in modal. */
   detail?: string;
@@ -20,22 +24,23 @@ export interface FeedEntryData {
 interface BattleLogEntryProps {
   entry: FeedEntryData;
   index: number;
-  onOpen?: (entry: FeedEntryData) => void;
+  onOpen?: (entry: FeedEntryData, photoIndex: number) => void;
 }
+
+const photoNavigationClass = "absolute top-1/2 z-10 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm border border-white/20 bg-bg-base/85 text-white transition-colors hover:border-[var(--cat)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--cat)] aria-disabled:cursor-default aria-disabled:opacity-40";
 
 export function BattleLogEntry({ entry, index, onOpen }: BattleLogEntryProps) {
   const meta = CATEGORY_META[entry.category];
   const Icon = meta.Icon;
   const photos = entry.photos ?? [];
-  const thumbsToShow = Math.min(photos.length, 4);
-  const extra = photos.length - thumbsToShow;
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const photoStrip = useRef<HTMLDivElement>(null);
 
-  const date = new Date(entry.entry_date);
-  const formattedStamp = `${date
-    .toLocaleString("en-US", { month: "short" })
-    .toUpperCase()} ${date.getFullYear()}`;
-
-  const handleOpen = () => onOpen?.(entry);
+  const scrollToPhoto = (nextIndex: number) => {
+    const strip = photoStrip.current;
+    if (!strip || nextIndex < 0 || nextIndex >= photos.length) return;
+    strip.scrollTo({ left: nextIndex * strip.clientWidth });
+  };
 
   return (
     <motion.div
@@ -75,9 +80,6 @@ export function BattleLogEntry({ entry, index, onOpen }: BattleLogEntryProps) {
           "bg-bg-surface border-2 border-border-pixel border-l-[3px] rounded-sm px-4 py-3.5 transition-all duration-150 group-hover:bg-bg-elevated group-hover:brightness-105",
           meta.leftBorder
         )}
-        style={{
-          // hover glow color injected via inline style on hover via :hover css — use group hover
-        }}
       >
         {/* Card header */}
         <div className="flex items-center justify-between gap-2 mb-2">
@@ -85,67 +87,99 @@ export function BattleLogEntry({ entry, index, onOpen }: BattleLogEntryProps) {
             className="font-pixel text-[7px] tracking-[0.12em] flex items-center gap-2"
             style={{ color: meta.color }}
           >
-            <Icon color={meta.color} />
+            <span aria-hidden="true"><Icon color={meta.color} className="size-3.5" /></span>
             {meta.label}
           </span>
-          <span className="font-pixel text-[8px] text-text-muted tracking-[0.1em] whitespace-nowrap">
-            [{formattedStamp}]
-          </span>
+          <time dateTime={entry.entry_date} className="font-pixel text-[8px] text-text-muted tracking-[0.1em] whitespace-nowrap uppercase">
+            {formatFeedDate(entry.entry_date)}
+          </time>
         </div>
 
-        {/* Body text */}
-        <p className="font-mono text-[13px] text-text-primary leading-[1.7]">
+        {entry.title && (
+          <h2 className="mb-1.5 break-words font-mono text-base font-bold leading-relaxed text-text-primary sm:text-lg">{entry.title}</h2>
+        )}
+        <p className={cn("whitespace-pre-line break-words font-mono text-[13px] leading-[1.7]", entry.title ? "text-text-muted" : "text-text-primary", photos.length > 0 && "line-clamp-3")}>
           {entry.content}
         </p>
 
-        {/* Photo thumb strip */}
-        {photos.length > 0 && (
-          <button
-            type="button"
-            onClick={handleOpen}
-            className="mt-3 flex items-stretch gap-1.5 w-full"
-            aria-label="Open photo gallery"
-          >
-            {photos.slice(0, thumbsToShow).map((src, i) => (
-              <span
-                key={i}
-                className="relative w-16 h-16 bg-bg-elevated border border-border-pixel shadow-[0_0_0_1px_#2a2d4a] overflow-hidden rounded-sm flex-shrink-0 transition-all duration-150 hover:-translate-y-px"
-                style={{
-                  // hover glow via inline style — apply box-shadow on hover via Tailwind arbitrary
-                }}
-              >
-                <Image
-                  src={optimizeCloudinaryUrl(src)}
-                  alt={`Photo ${i + 1}`}
-                  fill
-                  className="object-cover"
-                  sizes="64px"
-                />
-              </span>
-            ))}
-            {extra > 0 && (
-              <span
-                className="w-16 h-16 flex items-center justify-center font-pixel text-[9px] bg-bg-elevated border border-border-pixel shadow-[0_0_0_1px_#2a2d4a] rounded-sm flex-shrink-0"
-                style={{ color: meta.color }}
-              >
-                +{extra}
-              </span>
+        {photos.length > 0 ? (
+          <div className="relative mt-3 rounded-sm border border-border-pixel bg-bg-base" role="group" aria-label="Entry photos">
+            <div
+              ref={photoStrip}
+              onScroll={({ currentTarget: strip }) => {
+                if (!strip.clientWidth) return;
+                const visibleIndex = Math.round(strip.scrollLeft / strip.clientWidth);
+                setPhotoIndex(Math.max(0, Math.min(visibleIndex, photos.length - 1)));
+              }}
+              className="no-scrollbar flex aspect-[4/3] w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-sm motion-safe:scroll-smooth sm:aspect-[16/9] sm:max-h-[320px]"
+            >
+              {photos.map((photo, i) => (
+                <button
+                  key={`${photo}-${i}`}
+                  type="button"
+                  tabIndex={i === photoIndex ? 0 : -1}
+                  onClick={() => onOpen?.(entry, i)}
+                  aria-label={`Open photo ${i + 1} of ${photos.length}${entry.title ? ` for ${entry.title}` : ""}`}
+                  className="group/photo relative w-full shrink-0 snap-start snap-always cursor-pointer overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--cat)] focus-visible:after:pointer-events-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[var(--cat)]"
+                >
+                  <Image
+                    src={optimizeCloudinaryUrl(photo)}
+                    alt=""
+                    fill
+                    draggable={false}
+                    sizes="(max-width: 639px) calc(100vw - 120px), (max-width: 879px) calc(100vw - 156px), 680px"
+                    className="object-cover transition-transform duration-300 motion-safe:group-hover/photo:scale-[1.025]"
+                  />
+                </button>
+              ))}
+            </div>
+            {photos.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Previous photo"
+                  aria-disabled={photoIndex === 0}
+                  onClick={() => scrollToPhoto(photoIndex - 1)}
+                  className={cn(photoNavigationClass, "left-2.5")}
+                >
+                  <ChevronLeft className="size-5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next photo"
+                  aria-disabled={photoIndex === photos.length - 1}
+                  onClick={() => scrollToPhoto(photoIndex + 1)}
+                  className={cn(photoNavigationClass, "right-2.5")}
+                >
+                  <ChevronRight className="size-5" aria-hidden="true" />
+                </button>
+              </>
             )}
-          </button>
-        )}
-
-        {/* Footer — [ VIEW → ] (always present, opens modal) */}
-        <div className="mt-2.5">
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 rounded-b-sm bg-gradient-to-t from-bg-base/90 to-transparent px-3 pb-3 pt-10 sm:px-4 sm:pb-4">
+              <span className="inline-flex items-center gap-2 rounded-sm border border-white/20 bg-bg-base/85 px-2.5 py-2 font-pixel text-[7px] tracking-wide text-text-primary">
+                <Images className="size-3.5" style={{ color: meta.color }} aria-hidden="true" />
+                {photos.length === 1 ? "VIEW PHOTO" : (
+                  <span role="status" aria-label={`Photo ${photoIndex + 1} of ${photos.length}`}>
+                    {photoIndex + 1} / {photos.length}
+                  </span>
+                )}
+              </span>
+              <ArrowUpRight className="size-4 text-white" aria-hidden="true" />
+            </div>
+          </div>
+        ) : (
+          <div className="mt-2.5">
           <button
             type="button"
-            onClick={handleOpen}
+            onClick={() => onOpen?.(entry, 0)}
             className="font-pixel text-[7px] text-text-muted tracking-[0.1em] inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer hover:opacity-100"
             onMouseEnter={(e) => (e.currentTarget.style.color = meta.color)}
             onMouseLeave={(e) => (e.currentTarget.style.color = "")}
           >
             [ VIEW <span className="text-[9px]">→</span> ]
           </button>
-        </div>
+          </div>
+        )}
       </div>
     </motion.div>
   );

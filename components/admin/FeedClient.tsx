@@ -1,16 +1,43 @@
 "use client";
 
-import { useState } from "react";
-import { Plus, Edit2, Trash2, ExternalLink, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { ArrowLeft, ArrowRight, ExternalLink, ImagePlus, Loader2, Plus, Edit2, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { uploadImage, validateImageFile } from "@/lib/cloudinary-upload";
+import { FEED_CATEGORIES, FEED_CONTENT_LIMIT, FEED_PHOTO_FOLDER, FEED_PHOTO_LIMIT, FEED_TITLE_LIMIT, type FeedCategory } from "@/lib/feed";
 
 type FeedEntry = {
   id: string;
+  title?: string | null;
   content: string;
-  category: 'win' | 'launch' | 'event' | 'contribution';
+  category: FeedCategory;
   entry_date: string;
   link_url: string | null;
+  photos?: string[];
+};
+
+type DraftPhoto = { preview: string } & ({ url: string } | { file: File });
+
+const emptyForm = { title: "", content: "", category: "win", entry_date: "", link_url: "" };
+
+const categoryLabels: Record<FeedCategory, string> = {
+  win: "Win 🏆",
+  launch: "Launch 🚀",
+  event: "Event 📅",
+  contribution: "Contribution 💻",
+  life: "Life",
+  blogs: "Blogs",
+};
+
+const categoryColors: Record<FeedCategory, string> = {
+  win: "bg-accent-gold/20 text-accent-gold",
+  launch: "bg-accent-teal/20 text-accent-teal",
+  event: "bg-accent-violet/20 text-accent-violet",
+  contribution: "bg-text-primary/20 text-text-primary",
+  life: "bg-pink-300/20 text-pink-300",
+  blogs: "bg-sky-300/20 text-sky-300",
 };
 
 export default function FeedClient({ initialFeed }: { initialFeed: FeedEntry[] }) {
@@ -21,14 +48,22 @@ export default function FeedClient({ initialFeed }: { initialFeed: FeedEntry[] }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
-  const [formData, setFormData] = useState({
-    content: "", category: "win", entry_date: "", link_url: ""
-  });
+  const [formData, setFormData] = useState(emptyForm);
+  const [photos, setPhotos] = useState<DraftPhoto[]>([]);
+  const [uploadProgress, setUploadProgress] = useState("");
+  const previewUrls = useRef(new Set<string>());
+  const photoInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const urls = previewUrls.current;
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
 
   const openModal = (entry?: FeedEntry) => {
     if (entry) {
       setEditingEntry(entry);
       setFormData({
+        title: entry.title ?? "",
         content: entry.content,
         category: entry.category,
         entry_date: entry.entry_date,
@@ -36,23 +71,90 @@ export default function FeedClient({ initialFeed }: { initialFeed: FeedEntry[] }
       });
     } else {
       setEditingEntry(null);
-      setFormData({ content: "", category: "win", entry_date: "", link_url: "" });
+      setFormData(emptyForm);
     }
+    setPhotos((entry?.photos ?? []).map((url) => ({ url, preview: url })));
     setError(null);
     setIsModalOpen(true);
   };
 
+  const closeModal = () => {
+    previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
+    previewUrls.current.clear();
+    setPhotos([]);
+    setIsModalOpen(false);
+  };
+
+  const addPhotos = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (files.length === 0) return;
+
+    setError(null);
+    try {
+      if (photos.length + files.length > FEED_PHOTO_LIMIT) {
+        throw new Error(`Choose up to ${FEED_PHOTO_LIMIT} photos per entry.`);
+      }
+      files.forEach(validateImageFile);
+      const selected = files.map((file) => {
+        const preview = URL.createObjectURL(file);
+        previewUrls.current.add(preview);
+        return { file, preview };
+      });
+      setPhotos((current) => [...current, ...selected]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add photos.");
+    }
+  };
+
+  const movePhoto = (index: number, direction: -1 | 1) => {
+    setPhotos((current) => {
+      const reordered = [...current];
+      const [photo] = reordered.splice(index, 1);
+      reordered.splice(index + direction, 0, photo);
+      return reordered;
+    });
+  };
+
+  const removePhoto = (photo: DraftPhoto) => {
+    if (previewUrls.current.delete(photo.preview)) URL.revokeObjectURL(photo.preview);
+    setPhotos((current) => current.filter((item) => item !== photo));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
+    if (!formData.content.trim() || (photos.length > 0 && !formData.title.trim())) {
+      setError("Enter a caption and add a title if your entry has photos.");
+      return;
+    }
     setLoading(true);
     setError(null);
 
-    const payload = {
-      ...formData,
-      link_url: formData.link_url || null,
-    };
-
     try {
+      const photoUrls: string[] = [];
+      const pendingUploads = photos.filter((photo) => "file" in photo).length;
+      let completedUploads = 0;
+      for (const photo of photos) {
+        if ("url" in photo) {
+          photoUrls.push(photo.url);
+          continue;
+        }
+        setUploadProgress(`Uploading ${completedUploads + 1} of ${pendingUploads}…`);
+        const url = await uploadImage(photo.file, FEED_PHOTO_FOLDER);
+        completedUploads += 1;
+        photoUrls.push(url);
+        setPhotos((current) => current.map((item) => item === photo ? { preview: photo.preview, url } : item));
+      }
+
+      setUploadProgress("");
+      const payload = {
+        ...formData,
+        title: formData.title.trim() || null,
+        content: formData.content.trim(),
+        link_url: formData.link_url.trim() || null,
+        photos: photoUrls,
+      };
       const url = editingEntry ? `/api/admin/feed/${editingEntry.id}` : "/api/admin/feed";
       const method = editingEntry ? "PATCH" : "POST";
 
@@ -65,15 +167,13 @@ export default function FeedClient({ initialFeed }: { initialFeed: FeedEntry[] }
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to save feed entry");
 
-      if (editingEntry) {
-        setFeed(feed.map(f => f.id === editingEntry.id ? data : f));
-      } else {
-        setFeed([data, ...feed].sort((a,b) => new Date(b.entry_date).getTime() - new Date(a.entry_date).getTime()));
-      }
-      setIsModalOpen(false);
-    } catch (err: any) {
-      setError(err.message);
+      setFeed((current) => [data, ...current.filter((entry) => entry.id !== data.id)]
+        .sort((a, b) => b.entry_date.localeCompare(a.entry_date)));
+      closeModal();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the entry.");
     } finally {
+      setUploadProgress("");
       setLoading(false);
     }
   };
@@ -84,24 +184,17 @@ export default function FeedClient({ initialFeed }: { initialFeed: FeedEntry[] }
     try {
       const res = await fetch(`/api/admin/feed/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed to delete feed entry");
-      setFeed(feed.filter(f => f.id !== id));
-    } catch (err: any) {
-      alert(err.message);
+      setFeed((current) => current.filter((entry) => entry.id !== id));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Could not delete the entry.");
     }
   };
 
-  const categoryColors: Record<string, string> = {
-    win: "bg-accent-gold/20 text-accent-gold",
-    launch: "bg-accent-teal/20 text-accent-teal",
-    event: "bg-accent-violet/20 text-accent-violet",
-    contribution: "bg-text-primary/20 text-text-primary"
-  };
-
   return (
-    <div className="p-8 max-w-6xl mx-auto">
+    <div className="p-4 sm:p-8 max-w-6xl mx-auto">
       <div className="flex justify-between items-center mb-8">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Feed</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Battle Log</h1>
           <p className="text-text-primary/70 mt-1">Manage timeline updates and events</p>
         </div>
         <Button onClick={() => openModal()} className="bg-accent-violet text-bg-base hover:bg-accent-violet/90">
@@ -109,13 +202,13 @@ export default function FeedClient({ initialFeed }: { initialFeed: FeedEntry[] }
         </Button>
       </div>
 
-      <div className="rounded-xl border border-border-pixel bg-bg-base overflow-hidden">
+      <div className="rounded-xl border border-border-pixel bg-bg-base overflow-x-auto">
         <table className="w-full text-sm text-left">
           <thead className="bg-border-pixel/30 border-b border-border-pixel text-text-primary/70">
             <tr>
               <th className="px-6 py-4 font-semibold">Date</th>
               <th className="px-6 py-4 font-semibold">Category</th>
-              <th className="px-6 py-4 font-semibold">Content</th>
+              <th className="px-6 py-4 font-semibold">Entry</th>
               <th className="px-6 py-4 font-semibold text-right">Actions</th>
             </tr>
           </thead>
@@ -129,18 +222,26 @@ export default function FeedClient({ initialFeed }: { initialFeed: FeedEntry[] }
                   </span>
                 </td>
                 <td className="px-6 py-4">
-                  <div className="line-clamp-2 max-w-lg">{entry.content}</div>
+                  <div className="flex items-center gap-3 min-w-40 max-w-lg">
+                    {entry.photos?.[0] && (
+                      <Image src={entry.photos[0]} alt="" width={48} height={48} className="size-12 shrink-0 rounded object-cover" />
+                    )}
+                    <div className="min-w-0">
+                      {entry.title && <div className="font-semibold break-words">{entry.title}</div>}
+                      <div className="line-clamp-2 break-words">{entry.content}</div>
+                    </div>
+                  </div>
                 </td>
                 <td className="px-6 py-4 text-right whitespace-nowrap">
                   {entry.link_url && (
-                    <a href={entry.link_url} target="_blank" className="inline-block p-2 text-text-primary/60 hover:text-accent-violet">
+                    <a href={entry.link_url} target="_blank" rel="noreferrer" aria-label="Open entry link" className="inline-block p-2 text-text-primary/60 hover:text-accent-violet">
                       <ExternalLink className="h-4 w-4" />
                     </a>
                   )}
-                  <Button onClick={() => openModal(entry)} className="h-8 px-2 bg-transparent hover:bg-border-pixel/50">
+                  <Button onClick={() => openModal(entry)} aria-label="Edit entry" className="h-8 px-2 bg-transparent hover:bg-border-pixel/50">
                     <Edit2 className="h-4 w-4" />
                   </Button>
-                  <Button onClick={() => handleDelete(entry.id)} className="h-8 px-2 text-accent-red bg-transparent hover:bg-accent-red/10">
+                  <Button onClick={() => handleDelete(entry.id)} aria-label="Delete entry" className="h-8 px-2 text-accent-red bg-transparent hover:bg-accent-red/10">
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </td>
@@ -156,59 +257,95 @@ export default function FeedClient({ initialFeed }: { initialFeed: FeedEntry[] }
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-bg-base/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-bg-base border border-border-pixel rounded-xl w-full max-w-xl shadow-2xl my-8">
+        <div className="fixed inset-0 z-50 bg-bg-base/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="feed-editor-title" className="bg-bg-base border border-border-pixel rounded-xl w-full max-w-xl shadow-2xl max-h-[calc(100dvh-2rem)] flex flex-col">
             <div className="flex justify-between items-center p-6 border-b border-border-pixel">
-              <h2 className="text-xl font-bold">{editingEntry ? "Edit Feed Entry" : "New Feed Entry"}</h2>
-              <button onClick={() => setIsModalOpen(false)} className="text-text-primary/50 hover:text-text-primary">&times;</button>
+              <h2 id="feed-editor-title" className="text-xl font-bold">{editingEntry ? "Edit Entry" : "New Entry"}</h2>
+              <button type="button" onClick={closeModal} disabled={loading} aria-label="Close editor" className="text-text-primary/50 hover:text-text-primary disabled:opacity-40"><X size={20} /></button>
             </div>
             
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              {error && <div className="p-3 bg-accent-red/10 text-accent-red border border-accent-red/20 rounded-md text-sm">{error}</div>}
-              
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Content</label>
-                <textarea 
-                  required 
-                  maxLength={1000}
-                  className="flex min-h-[100px] w-full rounded-md border border-border-pixel bg-bg-base px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-violet disabled:cursor-not-allowed disabled:opacity-50 text-text-primary"
-                  value={formData.content} 
-                  onChange={e => setFormData({...formData, content: e.target.value})} 
-                />
-                <div className="text-xs text-text-primary/50 text-right">{formData.content.length}/1000</div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleSubmit} className="flex flex-col min-h-0">
+              <fieldset disabled={loading} className="min-w-0 overflow-y-auto p-6 space-y-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Category</label>
-                  <select 
-                    className="flex h-10 w-full rounded-md border border-border-pixel bg-bg-base px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-violet text-text-primary"
-                    value={formData.category} 
-                    onChange={e => setFormData({...formData, category: e.target.value as any})}
-                  >
-                    <option value="win">Win 🏆</option>
-                    <option value="launch">Launch 🚀</option>
-                    <option value="event">Event 📅</option>
-                    <option value="contribution">Contribution 💻</option>
-                  </select>
+                  <label htmlFor="feed-title" className="text-sm font-medium">Title{photos.length === 0 && " (optional)"}</label>
+                  <Input id="feed-title" required={photos.length > 0} maxLength={FEED_TITLE_LIMIT} value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} />
                 </div>
+
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Entry Date</label>
-                  <Input required type="date" value={formData.entry_date} onChange={e => setFormData({...formData, entry_date: e.target.value})} />
+                  <label htmlFor="feed-caption" className="text-sm font-medium">Caption</label>
+                  <textarea
+                    id="feed-caption"
+                    required
+                    maxLength={FEED_CONTENT_LIMIT}
+                    className="flex min-h-[100px] w-full rounded-md border border-border-pixel bg-bg-base px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-violet disabled:cursor-not-allowed disabled:opacity-50 text-text-primary"
+                    value={formData.content}
+                    onChange={e => setFormData({...formData, content: e.target.value})}
+                  />
+                  <div className="text-xs text-text-primary/50 text-right">{formData.content.length}/{FEED_CONTENT_LIMIT}</div>
                 </div>
-              </div>
 
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Link URL (optional)</label>
-                <Input type="url" value={formData.link_url} onChange={e => setFormData({...formData, link_url: e.target.value})} />
-              </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label htmlFor="feed-category" className="text-sm font-medium">Category</label>
+                    <select id="feed-category"
+                      className="flex h-10 w-full rounded-md border border-border-pixel bg-bg-base px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-violet text-text-primary"
+                      value={formData.category}
+                      onChange={e => setFormData({...formData, category: e.target.value})}
+                    >
+                      {FEED_CATEGORIES.map((category) => (
+                        <option key={category} value={category}>{categoryLabels[category]}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-2">
+                    <label htmlFor="feed-date" className="text-sm font-medium">Entry Date</label>
+                    <Input id="feed-date" required type="date" value={formData.entry_date} onChange={e => setFormData({...formData, entry_date: e.target.value})} />
+                  </div>
+                </div>
 
-              <div className="flex justify-end gap-3 pt-6 border-t border-border-pixel mt-6">
-                <Button type="button" onClick={() => setIsModalOpen(false)} className="bg-transparent border border-border-pixel hover:bg-border-pixel/30">Cancel</Button>
-                <Button type="submit" disabled={loading} className="bg-accent-violet text-bg-base hover:bg-accent-violet/90">
-                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  {editingEntry ? "Save Changes" : "Add Entry"}
-                </Button>
+                <div className="space-y-2">
+                  <label htmlFor="feed-link" className="text-sm font-medium">Link URL (optional)</label>
+                  <Input id="feed-link" type="url" value={formData.link_url} onChange={e => setFormData({...formData, link_url: e.target.value})} />
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium">Photos <span className="text-text-muted">({photos.length}/{FEED_PHOTO_LIMIT})</span></span>
+                    <Button type="button" className="h-8 border border-border-pixel bg-transparent px-2.5 text-text-primary hover:bg-border-pixel/30" disabled={photos.length >= FEED_PHOTO_LIMIT} onClick={() => photoInput.current?.click()}>
+                      <ImagePlus className="mr-2 size-4" /> Add photos
+                    </Button>
+                    <input ref={photoInput} id="feed-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={addPhotos} />
+                  </div>
+                  <p className="text-xs text-text-muted">JPEG, PNG or WebP, up to 5 MB each. The first photo is the cover.</p>
+                  {photos.length > 0 && (
+                    <ol className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {photos.map((photo, index) => (
+                        <li key={photo.preview} className="min-w-0 overflow-hidden rounded border border-border-pixel">
+                          <div className="relative aspect-[4/3] bg-bg-elevated">
+                            <Image src={photo.preview} alt={`Preview of photo ${index + 1}`} fill sizes="160px" unoptimized={photo.preview.startsWith("blob:")} className="object-cover" />
+                            {index === 0 && <span className="absolute left-1 top-1 rounded bg-bg-base px-1.5 py-0.5 text-xs text-text-primary">Cover</span>}
+                          </div>
+                          <div className="flex items-center justify-between gap-1 p-1">
+                            <button type="button" aria-label={`Move photo ${index + 1} earlier`} onClick={() => movePhoto(index, -1)} disabled={index === 0} className="p-1.5 text-text-muted hover:text-text-primary disabled:opacity-30"><ArrowLeft size={14} /></button>
+                            <button type="button" aria-label={`Move photo ${index + 1} later`} onClick={() => movePhoto(index, 1)} disabled={index === photos.length - 1} className="p-1.5 text-text-muted hover:text-text-primary disabled:opacity-30"><ArrowRight size={14} /></button>
+                            <button type="button" aria-label={`Remove photo ${index + 1}`} onClick={() => removePhoto(photo)} className="p-1.5 text-accent-red"><Trash2 size={14} /></button>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+</fieldset>
+
+              <div className="px-6 py-4 border-t border-border-pixel">
+                {error && <p role="alert" className="mb-3 text-sm text-accent-red">{error}</p>}
+                <div className="flex justify-end gap-3">
+                  <Button type="button" onClick={closeModal} disabled={loading} className="bg-transparent border border-border-pixel hover:bg-border-pixel/30">Cancel</Button>
+                  <Button type="submit" disabled={loading} className="bg-accent-violet text-bg-base hover:bg-accent-violet/90">
+                    {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    <span aria-live="polite">{uploadProgress || (loading ? "Saving…" : editingEntry ? "Save Changes" : "Add Entry")}</span>
+                  </Button>
+                </div>
               </div>
             </form>
           </div>

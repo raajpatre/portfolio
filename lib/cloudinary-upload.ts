@@ -1,8 +1,7 @@
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-export async function uploadImage(file: File, folder: string): Promise<string> {
-  // Client-side validation
+export function validateImageFile(file: File) {
   if (!ALLOWED_TYPES.includes(file.type)) {
     throw new Error('Invalid file type. Only JPEG, PNG, and WebP are allowed.');
   }
@@ -10,6 +9,10 @@ export async function uploadImage(file: File, folder: string): Promise<string> {
   if (file.size > MAX_FILE_SIZE) {
     throw new Error('File size exceeds the 5MB limit.');
   }
+}
+
+export async function uploadImage(file: File, folder: string): Promise<string> {
+  validateImageFile(file);
 
   // 1. Get the signature
   const res = await fetch('/api/cloudinary/sign', {

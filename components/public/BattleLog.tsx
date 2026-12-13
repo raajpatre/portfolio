@@ -1,27 +1,29 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { BattleLogEntry, type FeedEntryData } from "./BattleLogEntry";
 import { BattleLogModal } from "./BattleLogModal";
-import { CATEGORY_META, type CategoryKey } from "./BattleLogIcons";
+import { FEED_CATEGORIES, type FeedCategory } from "@/lib/feed";
+import { CATEGORY_META } from "./BattleLogIcons";
 import { cn } from "@/lib/utils";
 
 export type { FeedEntryData };
 
-type TabKey = "ALL" | CategoryKey;
+type TabKey = "ALL" | FeedCategory;
 
 const TABS: { key: TabKey; label: string; glyph: string; color: string | null }[] = [
   { key: "ALL", label: "ALL", glyph: "◆", color: null },
-  { key: "win", label: "WINS", glyph: "★", color: "#f5c542" },
-  { key: "launch", label: "LAUNCHES", glyph: "▲", color: "#3dd6ac" },
-  { key: "event", label: "EVENTS", glyph: "♪", color: "#7c6df5" },
-  { key: "contribution", label: "CONTRIBUTIONS", glyph: "⌥", color: "#f55c5c" },
+  ...FEED_CATEGORIES.map((key) => {
+    const { filterLabel, glyph, color } = CATEGORY_META[key];
+    return { key, label: filterLabel, glyph, color };
+  }),
 ];
 
 export function BattleLog({ entries }: { entries: FeedEntryData[] }) {
   const [tab, setTab] = useState<TabKey>("ALL");
-  const [openEntry, setOpenEntry] = useState<FeedEntryData | null>(null);
+  const [openEntry, setOpenEntry] = useState<{ entry: FeedEntryData; photoIndex: number } | null>(null);
+  const closeEntry = useCallback(() => setOpenEntry(null), []);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { ALL: entries.length };
@@ -41,7 +43,7 @@ export function BattleLog({ entries }: { entries: FeedEntryData[] }) {
     const years: number[] = [];
     const map: Record<number, FeedEntryData[]> = {};
     filtered.forEach((e) => {
-      const y = new Date(e.entry_date).getFullYear();
+      const y = Number(e.entry_date.slice(0, 4));
       if (!map[y]) {
         map[y] = [];
         years.push(y);
@@ -175,7 +177,7 @@ export function BattleLog({ entries }: { entries: FeedEntryData[] }) {
                           key={entry.id}
                           entry={entry}
                           index={flatBefore + i}
-                          onOpen={setOpenEntry}
+                          onOpen={(entry, photoIndex) => setOpenEntry({ entry, photoIndex })}
                         />
                       ))}
                     </motion.div>
@@ -187,7 +189,12 @@ export function BattleLog({ entries }: { entries: FeedEntryData[] }) {
         </div>
       </main>
 
-      <BattleLogModal entry={openEntry} onClose={() => setOpenEntry(null)} />
+      <BattleLogModal
+        key={openEntry?.entry.id}
+        entry={openEntry?.entry ?? null}
+        initialPhotoIndex={openEntry?.photoIndex ?? 0}
+        onClose={closeEntry}
+      />
     </div>
   );
 }
