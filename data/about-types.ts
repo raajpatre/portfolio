@@ -18,14 +18,59 @@ export interface GuildEntry {
   logo?: string | null;
 }
 
-export interface FactionEntry {
-  org: string;
+export const GUILD_SLOTS = [
+  { key: "seniorSecondary", label: "Classes 11–12" },
+  { key: "current", label: "Current Education" },
+  { key: "highSchool", label: "High School" },
+] as const;
+
+export type GuildSlot = (typeof GUILD_SLOTS)[number]["key"];
+
+export interface GuildContent extends GuildEntry {
+  seniorSecondary?: GuildEntry;
+  highSchool?: GuildEntry;
+}
+
+export interface FactionRole {
   role: string;
   duration: string;
   blurb: string;
-  /** Color class: gold | teal | violet */
-  cls: "gold" | "teal" | "violet";
+  startDate?: string;
+  endDate?: string;
+  ongoing?: boolean;
+  location?: string;
+  link?: string;
 }
+
+export const FACTION_COLORS = [
+  "gold", "teal", "violet", "rose", "coral", "orange",
+  "lime", "emerald", "sky", "blue", "indigo", "silver",
+] as const;
+type FactionColor = (typeof FACTION_COLORS)[number];
+
+export const FACTION_COLOR_HEX: Record<FactionColor, string> = {
+  gold: "#f5c542",
+  teal: "#3dd6ac",
+  violet: "#a695ff",
+  rose: "#f9a8d4",
+  coral: "#fb9a8a",
+  orange: "#fbb86c",
+  lime: "#c6e77b",
+  emerald: "#70dc9e",
+  sky: "#7dd3fc",
+  blue: "#83aaff",
+  indigo: "#9da7ff",
+  silver: "#cbd5e1",
+};
+
+export interface FactionEntry {
+  org: string;
+  cls: FactionColor;
+  logo?: string | null;
+  roles: FactionRole[];
+}
+
+export type FactionRecord = Pick<FactionEntry, "org" | "cls" | "logo"> & FactionRole;
 
 export interface StatCategory {
   label: string;
@@ -43,7 +88,7 @@ export interface SaveFileData {
 
 export interface AboutContent {
   origin: OriginData;
-  guild: GuildEntry;
+  guild: GuildContent;
   factions: FactionEntry[];
   stats: StatCategory[];
   saveFile: SaveFileData;
@@ -63,6 +108,23 @@ export const emptyGuild: GuildEntry = {
   duration: "",
   location: "",
   flavor: "",
+};
+
+export const defaultSchoolGuilds: Record<Exclude<GuildSlot, "current">, GuildEntry> = {
+  seniorSecondary: {
+    ...emptyGuild,
+    institution: "Shri Shantadurga Higher Secondary School",
+    role: "Intermediate (Class XII)",
+    duration: "2023–2024",
+    location: "Bicholim, Goa",
+  },
+  highSchool: {
+    ...emptyGuild,
+    institution: "Our Lady of Grace High School",
+    role: "Matriculation (Class X)",
+    duration: "2021–2022",
+    location: "Bicholim, Goa",
+  },
 };
 
 export const emptySaveFile: SaveFileData = {

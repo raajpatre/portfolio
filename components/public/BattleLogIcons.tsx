@@ -1,4 +1,6 @@
-// Pixel-art category icons for the Battle Log
+import { Heart, NotebookPen } from "lucide-react";
+import type { JSXElementConstructor } from "react";
+import type { FeedCategory } from "@/lib/feed";
 
 interface IconProps {
   color: string;
@@ -92,21 +94,21 @@ export function MergeIcon({ color, className = "w-3.5 h-3.5" }: IconProps) {
   );
 }
 
-export type CategoryKey = "win" | "launch" | "event" | "contribution";
-
 export const CATEGORY_META: Record<
-  CategoryKey,
+  FeedCategory,
   {
     label: string;
+    filterLabel: string;
     glyph: string;
     color: string; // CSS color value
-    Icon: typeof TrophyIcon;
+    Icon: JSXElementConstructor<IconProps>;
     leftBorder: string; // tailwind class
     nodeBg: string; // tailwind class
   }
 > = {
   win: {
     label: "WIN",
+    filterLabel: "WINS",
     glyph: "★",
     color: "#f5c542",
     Icon: TrophyIcon,
@@ -115,6 +117,7 @@ export const CATEGORY_META: Record<
   },
   launch: {
     label: "LAUNCH",
+    filterLabel: "LAUNCHES",
     glyph: "▲",
     color: "#3dd6ac",
     Icon: RocketIcon,
@@ -123,6 +126,7 @@ export const CATEGORY_META: Record<
   },
   event: {
     label: "EVENT",
+    filterLabel: "EVENTS",
     glyph: "♪",
     color: "#7c6df5",
     Icon: MicIcon,
@@ -131,10 +135,29 @@ export const CATEGORY_META: Record<
   },
   contribution: {
     label: "CONTRIBUTION",
+    filterLabel: "CONTRIBUTIONS",
     glyph: "⌥",
     color: "#f55c5c",
     Icon: MergeIcon,
     leftBorder: "border-l-accent-red",
     nodeBg: "bg-accent-red",
+  },
+  life: {
+    label: "LIFE",
+    filterLabel: "LIFE",
+    glyph: "♥",
+    color: "#f9a8d4",
+    Icon: Heart,
+    leftBorder: "border-l-pink-300",
+    nodeBg: "bg-pink-300",
+  },
+  blogs: {
+    label: "BLOG",
+    filterLabel: "BLOGS",
+    glyph: "✎",
+    color: "#7dd3fc",
+    Icon: NotebookPen,
+    leftBorder: "border-l-sky-300",
+    nodeBg: "bg-sky-300",
   },
 };

@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { ZodError } from "zod";
 import { adminClient } from "@/lib/supabase/admin";
 import { feedSchema } from "@/lib/validation/feed";
+import { getFeedSchemaError } from "@/lib/feed";
 import { verifyAdminAuth } from "@/lib/auth-check";
 
 export async function POST(request: Request) {
@@ -17,12 +20,17 @@ export async function POST(request: Request) {
       .select()
       .single();
 
+    const schemaError = getFeedSchemaError(error);
+    if (schemaError) {
+      return NextResponse.json({ error: schemaError }, { status: 503 });
+    }
     if (error) throw error;
 
+    revalidatePath("/feed");
     return NextResponse.json(data);
-  } catch (err: any) {
-    if (err.name === 'ZodError') {
-      return NextResponse.json({ error: "Validation failed", details: err.errors }, { status: 400 });
+  } catch (err) {
+    if (err instanceof ZodError) {
+      return NextResponse.json({ error: err.issues[0].message }, { status: 400 });
     }
     console.error("Feed Create Error:", err);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

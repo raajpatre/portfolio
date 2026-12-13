@@ -1,7 +1,9 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { aboutSchema } from "@/lib/validation/about";
 import { verifyAdminAuth } from "@/lib/auth-check";
+import { formatFactionDuration } from "@/lib/factions";
 
 // GET — return the singleton row (admin only; public site reads via server client directly)
 export async function GET() {
@@ -37,7 +39,9 @@ export async function PATCH(request: Request) {
           id: "singleton",
           origin: parsed.origin,
           guild: parsed.guild,
-          factions: parsed.factions,
+          factions: parsed.factions.flatMap(({ org, cls, logo, roles }) =>
+            roles.map((role) => ({ ...role, org, cls, logo, duration: formatFactionDuration(role) })),
+          ),
           stats: parsed.stats,
           save_file: parsed.save_file,
           updated_at: new Date().toISOString(),
@@ -48,6 +52,7 @@ export async function PATCH(request: Request) {
       .single();
 
     if (error) throw error;
+    revalidatePath("/about");
     return NextResponse.json(data);
   } catch (err: any) {
     if (err.name === "ZodError") {

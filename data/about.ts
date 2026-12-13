@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { groupFactionRoles } from "@/lib/factions";
 import {
   emptyAbout,
   emptyGuild,
@@ -7,6 +8,8 @@ import {
   emptySaveFile,
   type AboutContent,
   type FactionEntry,
+  type FactionRecord,
+  type GuildContent,
   type GuildEntry,
   type OriginData,
   type SaveFileData,
@@ -28,6 +31,22 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+function readGuildContent(value: unknown): GuildContent {
+  if (!isObject(value)) return emptyGuild;
+
+  const { seniorSecondary, highSchool, ...current } = value;
+  return {
+    ...emptyGuild,
+    ...(current as Partial<GuildEntry>),
+    seniorSecondary: isObject(seniorSecondary)
+      ? { ...emptyGuild, ...(seniorSecondary as Partial<GuildEntry>) }
+      : undefined,
+    highSchool: isObject(highSchool)
+      ? { ...emptyGuild, ...(highSchool as Partial<GuildEntry>) }
+      : undefined,
+  };
+}
+
 export async function getAboutContent(): Promise<AboutContent> {
   try {
     const supabase = createClient();
@@ -43,10 +62,8 @@ export async function getAboutContent(): Promise<AboutContent> {
       origin: isObject(data.origin)
         ? { ...emptyOrigin, ...(data.origin as Partial<OriginData>) }
         : emptyOrigin,
-      guild: isObject(data.guild)
-        ? { ...emptyGuild, ...(data.guild as Partial<GuildEntry>) }
-        : emptyGuild,
-      factions: Array.isArray(data.factions) ? (data.factions as FactionEntry[]) : [],
+      guild: readGuildContent(data.guild),
+      factions: Array.isArray(data.factions) ? groupFactionRoles(data.factions as FactionRecord[]) : [],
       stats: Array.isArray(data.stats) ? (data.stats as StatCategory[]) : [],
       saveFile: isObject(data.save_file)
         ? { ...emptySaveFile, ...(data.save_file as Partial<SaveFileData>) }

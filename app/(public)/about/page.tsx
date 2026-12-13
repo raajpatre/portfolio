@@ -1,5 +1,12 @@
+import Image from "next/image";
+import { ArrowUpRight } from "lucide-react";
+import type { CSSProperties } from "react";
 import { AboutClient } from "@/components/public/AboutClient";
+import { FactionGallery } from "@/components/public/FactionGallery";
 import { getAboutContent } from "@/data/about";
+import { defaultSchoolGuilds, FACTION_COLOR_HEX, GUILD_SLOTS, type FactionEntry, type GuildEntry, type GuildSlot, type StatCategory } from "@/data/about-types";
+import { formatFactionDuration } from "@/lib/factions";
+import { getOrganizationLogoSrc } from "@/lib/organization-logos";
 
 export const revalidate = 60;
 
@@ -54,14 +61,48 @@ const ICON_PX: Record<string, [number, number][]> = {
   ],
 };
 
+const STAT_COLORS: Record<string, string> = {
+  FRONTEND: "#7dd3fc",
+  BACKEND: "#52e1bb",
+  LANGUAGES: "#f6cf72",
+  TOOLS: "#c5a7ff",
+};
+
+const FALLBACK_STAT_COLORS = ["#f9a8d4", "#a8dd78", "#ffae92", "#9daaff"];
+const DEFAULT_STAT_ICON: [number, number][] = [
+  [3, 1], [4, 1], [2, 2], [5, 2], [1, 3], [3, 3], [4, 3], [6, 3],
+  [1, 4], [3, 4], [4, 4], [6, 4], [2, 5], [5, 5], [3, 6], [4, 6],
+];
+
 function PixelIcon({ name }: { name: string }) {
-  const pixels = ICON_PX[name] || [];
+  const pixels = ICON_PX[name] ?? DEFAULT_STAT_ICON;
   return (
     <svg className="cs-stat-icon" viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden="true">
       {pixels.map(([x, y], i) => (
-        <rect key={i} x={x} y={y} width="1" height="1" fill="#3dd6ac" />
+        <rect key={i} x={x} y={y} width="1" height="1" fill="currentColor" />
       ))}
     </svg>
+  );
+}
+
+function StatPanel({ category, index }: { category: StatCategory; index: number }) {
+  const name = category.label.trim().toUpperCase();
+  const color = STAT_COLORS[name] ?? FALLBACK_STAT_COLORS[index % FALLBACK_STAT_COLORS.length];
+
+  return (
+    <article className="cs-stat-panel" style={{ "--stat-color": color } as CSSProperties}>
+      <div className="cs-stat-cat">
+        <span className="cs-stat-emblem"><PixelIcon name={name} /></span>
+        <h2>{category.label}</h2>
+      </div>
+      {category.skills.length > 0 && (
+        <ul className="cs-stat-list" role="list">
+          {category.skills.map((skill, index) => (
+            <li key={`${skill}-${index}`}>{skill}</li>
+          ))}
+        </ul>
+      )}
+    </article>
   );
 }
 
@@ -75,6 +116,72 @@ function Crest() {
     }
   });
   return <div className="cs-crest" aria-hidden="true">{cells}</div>;
+}
+
+function GuildShield({ guild, slot, label }: { guild: GuildEntry; slot: GuildSlot; label: string }) {
+  const logo = getOrganizationLogoSrc(guild.logo);
+
+  return (
+    <article className="cs-guild-card" data-guild={slot}>
+      <div className="cs-guild-outline" aria-hidden="true" />
+      {guild.institution ? (
+        <p className="cs-guild-label">{label}</p>
+      ) : (
+        <h2 className="cs-guild-label">{label}</h2>
+      )}
+      <div className="cs-guild-emblem">
+        {logo ? (
+          <Image src={logo} alt={guild.institution ? "" : `${label} logo`} fill sizes="104px" className="object-contain" />
+        ) : (
+          <Crest />
+        )}
+      </div>
+      {guild.institution && <h2 className="cs-guild-name">{guild.institution}</h2>}
+      {guild.role && <p className="cs-guild-role">{guild.role}</p>}
+      {guild.duration && <p className="cs-guild-dur">{guild.duration}</p>}
+      {guild.location && <p className="cs-guild-loc">{guild.location}</p>}
+      {guild.flavor && <p className="cs-guild-flavor">&ldquo;{guild.flavor}&rdquo;</p>}
+    </article>
+  );
+}
+
+function FactionCard({ faction }: { faction: FactionEntry }) {
+  const words = faction.org.trim().split(/\s+/);
+  const monogram = words.length > 1 ? `${words[0][0]}${words[1][0]}` : words[0].slice(0, 2);
+  const logo = getOrganizationLogoSrc(faction.logo);
+
+  return (
+    <article className="cs-faction" style={{ "--faction-color": FACTION_COLOR_HEX[faction.cls] } as CSSProperties}>
+      <header className="cs-faction-header">
+        <span className="cs-faction-emblem" aria-hidden="true">
+          {logo ? <Image src={logo} alt="" fill sizes="48px" className="object-contain p-1" /> : monogram}
+        </span>
+        <h2 className="cs-faction-name">{faction.org}</h2>
+      </header>
+      <ul className="cs-faction-roles" role="list">
+        {faction.roles.map((role, index) => {
+          const dates = formatFactionDuration(role);
+          return (
+            <li key={index} className="cs-faction-role">
+              <h3>{role.role}</h3>
+              {(dates || role.location) && (
+                <p className="cs-faction-meta">
+                  {dates && <span className="cs-faction-dates">{dates}</span>}
+                  {role.location && <span>{role.location}</span>}
+                </p>
+              )}
+              {role.blurb && <p className="cs-faction-desc">{role.blurb}</p>}
+              {role.link && /^https?:\/\//i.test(role.link) && (
+                <a className="cs-faction-link" href={role.link} target="_blank" rel="noreferrer" aria-label={`Related link for ${role.role} at ${faction.org}`}>
+                  Related link <ArrowUpRight size={13} aria-hidden="true" />
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </article>
+  );
 }
 
 function Floppy() {
@@ -121,7 +228,9 @@ function EmptyHint({ label }: { label: string }) {
 export default async function AboutPage() {
   const { origin, guild, factions, stats, saveFile } = await getAboutContent();
   const hasOrigin = origin.name.length > 0 || origin.bio.length > 0;
-  const hasGuild = guild.institution.length > 0;
+  const level = Number(origin.level) || 0;
+  const nextLevel = String(level + 1).padStart(2, "0");
+  const progress = Math.min(100, Math.max(0, Number(saveFile.progressPct) || 0));
 
   return (
     <>
@@ -166,38 +275,14 @@ export default async function AboutPage() {
             CHAPTER 02 <span className="slash">/</span> GUILD
           </div>
           <div className="cs-chapter-inner cs-guild-inner">
-            {hasGuild ? (
-              <div className="cs-guild-card">
-                <Crest />
-                <div className="cs-guild-label">★ GUILD ★</div>
-                <div className="cs-guild-name">
-                  {guild.institution.split(/\s+/).reduce<string[][]>(
-                    (acc, word) => {
-                      const last = acc[acc.length - 1];
-                      if (last.join(" ").length + word.length < 14) {
-                        last.push(word);
-                      } else {
-                        acc.push([word]);
-                      }
-                      return acc;
-                    },
-                    [[]]
-                  ).map((line, i, all) => (
-                    <span key={i}>
-                      {line.join(" ").toUpperCase()}
-                      {i < all.length - 1 && <br />}
-                    </span>
-                  ))}
-                </div>
-                <div className="cs-guild-role">{guild.role}</div>
-                <div className="cs-guild-dur">{guild.duration}</div>
-                <div className="cs-guild-loc">{guild.location}</div>
-                <div className="cs-guild-divider" />
-                <div className="cs-guild-flavor">&ldquo;{guild.flavor}&rdquo;</div>
-              </div>
-            ) : (
-              <EmptyHint label="Guild chapter empty" />
-            )}
+            {GUILD_SLOTS.map(({ key, label }) => (
+              <GuildShield
+                key={key}
+                slot={key}
+                label={label}
+                guild={key === "current" ? guild : guild[key] ?? defaultSchoolGuilds[key]}
+              />
+            ))}
           </div>
         </section>
 
@@ -208,19 +293,13 @@ export default async function AboutPage() {
           </div>
           <div className="cs-chapter-inner">
             {factions.length > 0 ? (
-              <div className="cs-factions-row">
-                {factions.map((f) => (
-                  <article key={`${f.org}-${f.role}`} className={`cs-faction ${f.cls}`}>
-                    <div className="accent" />
-                    <div className="cs-faction-body">
-                      <div className="cs-faction-name">{f.org}</div>
-                      <div className="cs-faction-role">{f.role}</div>
-                      <div className="cs-faction-dur">{f.duration}</div>
-                      <div className="cs-faction-desc">{f.blurb}</div>
-                    </div>
-                  </article>
+              <FactionGallery count={factions.length}>
+                {factions.map((faction) => (
+                  <li key={faction.org}>
+                    <FactionCard faction={faction} />
+                  </li>
                 ))}
-              </div>
+              </FactionGallery>
             ) : (
               <EmptyHint label="No factions yet" />
             )}
@@ -232,41 +311,40 @@ export default async function AboutPage() {
           <div className="cs-chapter-header">
             CHAPTER 04 <span className="slash">/</span> STATS
           </div>
-          <div
-            className="cs-chapter-inner"
-            style={{ ["--cs-lvl" as string]: `${saveFile.progressPct}%` }}
-          >
-            <div className="cs-cascade">
-              {stats.length > 0 ? (
-                <div className="cs-stat-grid">
-                  {stats.map((s) => (
-                    <div key={s.label} className="cs-stat-panel">
-                      <div className="cs-stat-cat">
-                        <PixelIcon name={s.label} />
-                        {s.label}
-                      </div>
-                      <div className="cs-stat-list">{s.skills.join(", ")}</div>
-                    </div>
-                  ))}
+          <div className="cs-chapter-inner cs-stats-inner">
+            {stats.length > 0 ? (
+              <div className="cs-stat-grid">
+                {stats.map((category, index) => (
+                  <StatPanel key={`${category.label}-${index}`} category={category} index={index} />
+                ))}
+              </div>
+            ) : (
+              <EmptyHint label="No stats yet" />
+            )}
+            <div className="cs-lvl-progress">
+              <div className="cs-lvl-badge">
+                <span>Level</span>
+                <strong>{String(level).padStart(2, "0")}</strong>
+              </div>
+              <div className="cs-lvl-content">
+                <div className="cs-lvl-heading">
+                  <h2>Character progress</h2>
+                  <span>{progress}% to LVL {nextLevel}</span>
                 </div>
-              ) : (
-                <EmptyHint label="No stats yet" />
-              )}
-              <div className="cs-lvl-progress">
-                <div className="row">
-                  <span>
-                    LVL {String(origin.level || 0).padStart(2, "0")} ─ CHARACTER PROGRESS
-                  </span>
-                  <span className="a">
-                    {saveFile.progressPct}% TO LVL {String((origin.level || 0) + 1).padStart(2, "0")}
-                  </span>
+                <div
+                  className="cs-lvl-bar"
+                  role="progressbar"
+                  aria-label={`Progress to level ${nextLevel}`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={progress}
+                >
+                  <div className="cs-lvl-fill" style={{ width: `${progress}%` }} />
                 </div>
-                <div className="cs-lvl-bar">
-                  <div className="cs-lvl-fill" />
-                </div>
-                <div className="cs-lvl-cap">
-                  Est. graduation: {saveFile.estGraduation || "—"} · Current XP from coursework, hackathons &amp; ships.
-                </div>
+                <p className="cs-lvl-cap">
+                  {saveFile.estGraduation && <span>Est. graduation: <strong>{saveFile.estGraduation}</strong></span>}
+                  <span>Current XP from coursework, hackathons &amp; ships.</span>
+                </p>
               </div>
             </div>
           </div>

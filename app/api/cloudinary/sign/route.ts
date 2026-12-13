@@ -1,21 +1,23 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import cloudinary from "@/lib/cloudinary";
+import { FEED_PHOTO_FOLDER } from "@/lib/feed";
+import { FACTION_LOGO_FOLDER, GUILD_LOGO_FOLDER } from "@/lib/organization-logos";
 
-const ALLOWED_FOLDERS = ["raaj-portfolio/projects", "raaj-portfolio/certificates"];
+const ALLOWED_FOLDERS = ["raaj-portfolio/projects", "raaj-portfolio/certificates", FEED_PHOTO_FOLDER, GUILD_LOGO_FOLDER, FACTION_LOGO_FOLDER];
 
 export async function POST(request: Request) {
   // 1. Verify session
   const supabase = createClient();
-  const { data: { session } } = await supabase.auth.getSession();
+  const { data: { user } } = await supabase.auth.getUser();
 
   // 2. If no session -> 401
-  if (!session) {
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   // 3. If email doesn't match -> 403
-  if (session.user.email !== process.env.ADMIN_EMAIL) {
+  if (!process.env.ADMIN_EMAIL || user.email !== process.env.ADMIN_EMAIL) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

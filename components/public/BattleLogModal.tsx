@@ -5,44 +5,46 @@ import Image from "next/image";
 import { X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { optimizeCloudinaryUrl } from "@/lib/utils";
+import { formatFeedDate } from "@/lib/feed";
 import { CATEGORY_META } from "./BattleLogIcons";
 import type { FeedEntryData } from "./BattleLogEntry";
 
 interface Props {
   entry: FeedEntryData | null;
+  initialPhotoIndex: number;
   onClose: () => void;
 }
 
-export function BattleLogModal({ entry, onClose }: Props) {
-  const [idx, setIdx] = useState(0);
+export function BattleLogModal({ entry, initialPhotoIndex, onClose }: Props) {
+  const [idx, setIdx] = useState(initialPhotoIndex);
   const dragRef = useRef<{ active: boolean; x0: number }>({ active: false, x0: 0 });
+  const closeButton = useRef<HTMLButtonElement>(null);
 
   const photos = entry?.photos ?? [];
   const photoCount = photos.length;
-
-  // Reset slide on entry change
-  useEffect(() => {
-    setIdx(0);
-  }, [entry?.id]);
 
   const prev = () => setIdx((i) => (photoCount > 0 ? (i - 1 + photoCount) % photoCount : 0));
   const next = () => setIdx((i) => (photoCount > 0 ? (i + 1) % photoCount : 0));
 
   useEffect(() => {
     if (!entry) return;
+    const trigger = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    closeButton.current?.focus();
     const k = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowLeft") prev();
-      else if (e.key === "ArrowRight") next();
+      if (photoCount < 2) return;
+      if (e.key === "ArrowLeft") setIdx((i) => (i - 1 + photoCount) % photoCount);
+      else if (e.key === "ArrowRight") setIdx((i) => (i + 1) % photoCount);
     };
     window.addEventListener("keydown", k);
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", k);
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
+      if (trigger instanceof HTMLElement) trigger.focus();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entry, photoCount]);
+  }, [entry, onClose, photoCount]);
 
   const onDown = (clientX: number) => {
     dragRef.current = { active: true, x0: clientX };
@@ -62,11 +64,8 @@ export function BattleLogModal({ entry, onClose }: Props) {
   const Icon = meta.Icon;
   const cat = meta.color;
 
-  const date = new Date(entry.entry_date);
-  const stamp = `${date
-    .toLocaleString("en-US", { month: "short" })
-    .toUpperCase()} ${date.getFullYear()}`;
-  const questId = `${entry.id.slice(0, 8).toUpperCase()}-${stamp.replace(/ /g, "-")}`;
+  const stamp = formatFeedDate(entry.entry_date);
+  const questId = `${entry.id.slice(0, 8).toUpperCase()}-${entry.entry_date.slice(0, 7)}`;
 
   return (
     <AnimatePresence>
@@ -81,6 +80,7 @@ export function BattleLogModal({ entry, onClose }: Props) {
         onClick={onClose}
         role="dialog"
         aria-modal="true"
+        aria-labelledby="battle-log-entry-title"
       >
         <motion.div
           className="w-full max-w-[960px] max-h-[calc(100vh-48px)] bg-bg-surface border-2 rounded-sm flex flex-col overflow-hidden"
@@ -98,14 +98,13 @@ export function BattleLogModal({ entry, onClose }: Props) {
                 className="font-pixel text-[8px] tracking-[0.12em] inline-flex items-center gap-2"
                 style={{ color: cat }}
               >
-                <Icon color={cat} className="w-4 h-4" />
+                <span aria-hidden="true"><Icon color={cat} className="size-4" /></span>
                 {meta.label}
               </span>
-              <span className="font-pixel text-[8px] text-text-muted tracking-[0.1em]">
-                [{stamp}]
-              </span>
+              <time dateTime={entry.entry_date} className="font-pixel text-[8px] text-text-muted tracking-[0.1em] uppercase">{stamp}</time>
             </div>
             <button
+              ref={closeButton}
               onClick={onClose}
               aria-label="Close (Esc)"
               className="font-pixel text-[8px] text-text-muted border border-border-pixel shadow-[0_0_0_1px_#2a2d4a] px-2.5 py-2 hover:text-text-primary hover:border-text-muted hover:shadow-[0_0_0_1px_#6b7094] transition-colors cursor-pointer inline-flex items-center gap-1.5 tracking-[0.1em] rounded-sm"
@@ -131,9 +130,11 @@ export function BattleLogModal({ entry, onClose }: Props) {
                 onTouchStart={(e) => onDown(e.touches[0].clientX)}
                 onTouchEnd={(e) => onUp(e.changedTouches[0].clientX)}
               >
-                <span className="absolute top-3 left-3 z-10 font-pixel text-[8px] text-text-muted bg-bg-base/70 shadow-[0_0_0_1px_#2a2d4a] px-2 py-1.5 tracking-[0.1em]">
-                  PHOTO {idx + 1} / {photoCount}
-                </span>
+                {photoCount > 1 && (
+                  <span aria-live="polite" className="absolute top-3 left-3 z-10 font-pixel text-[8px] text-text-muted bg-bg-base/70 shadow-[0_0_0_1px_#2a2d4a] px-2 py-1.5 tracking-[0.1em]">
+                    PHOTO {idx + 1} / {photoCount}
+                  </span>
+                )}
 
                 <div
                   className="relative w-full aspect-[4/3] max-h-[520px]"
@@ -145,7 +146,7 @@ export function BattleLogModal({ entry, onClose }: Props) {
                   <div className="absolute inset-3">
                     <Image
                       src={optimizeCloudinaryUrl(photos[idx])}
-                      alt={`Photo ${idx + 1}`}
+                      alt={entry.title ? `${entry.title}, photo ${idx + 1}` : `Milestone photo ${idx + 1}`}
                       fill
                       className="object-contain"
                       sizes="(max-width:1024px) 100vw, 60vw"
@@ -197,9 +198,13 @@ export function BattleLogModal({ entry, onClose }: Props) {
 
             {/* Text side */}
             <div className="p-5 sm:p-6 overflow-auto flex flex-col gap-3.5">
-              <h2 className="font-mono text-[16px] font-bold text-text-primary leading-[1.5] m-0">
-                {entry.content}
+              <h2 id="battle-log-entry-title" className="m-0 whitespace-pre-line break-words font-mono text-[16px] font-bold leading-[1.5] text-text-primary">
+                {entry.title || entry.content}
               </h2>
+
+              {entry.title && (
+                <p className="whitespace-pre-line break-words font-mono text-[13px] leading-[1.75] text-text-muted">{entry.content}</p>
+              )}
 
               {entry.detail && (
                 <div
@@ -221,6 +226,7 @@ export function BattleLogModal({ entry, onClose }: Props) {
                         key={i}
                         onClick={() => setIdx(i)}
                         aria-label={`Photo ${i + 1}`}
+                        aria-pressed={i === idx}
                         className="relative aspect-square bg-bg-elevated border overflow-hidden cursor-pointer transition-all"
                         style={{
                           borderColor: i === idx ? cat : "#2a2d4a",
@@ -232,7 +238,7 @@ export function BattleLogModal({ entry, onClose }: Props) {
                       >
                         <Image
                           src={optimizeCloudinaryUrl(src)}
-                          alt={`Thumb ${i + 1}`}
+                          alt=""
                           fill
                           className="object-cover"
                           sizes="120px"
@@ -243,7 +249,7 @@ export function BattleLogModal({ entry, onClose }: Props) {
                 </div>
               )}
 
-              {photoCount > 0 && (
+              {photoCount > 1 && (
                 <div className="font-pixel text-[7px] text-text-muted tracking-[0.1em]">
                   <kbd className="inline-block bg-bg-elevated text-text-primary shadow-[0_0_0_1px_#2a2d4a] px-1.5 py-0.5 mx-0.5 font-pixel text-[7px]">
                     ←

@@ -1,12 +1,30 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { Plus, Trash2, Loader2, Save as SaveIcon, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { AboutContent, FactionEntry } from "@/data/about-types";
+import { defaultSchoolGuilds, FACTION_COLORS, FACTION_COLOR_HEX, GUILD_SLOTS, type AboutContent, type FactionEntry, type FactionRole, type GuildEntry, type GuildSlot } from "@/data/about-types";
+import { uploadImage } from "@/lib/cloudinary-upload";
+import { FACTION_LOGO_FOLDER, getOrganizationLogoSrc, GUILD_LOGO_FOLDER } from "@/lib/organization-logos";
 
 type Props = { initial: AboutContent };
+
+type RoleDraft = FactionRole & { draftId: string; hasLegacyDuration?: boolean };
+type FactionDraft = Omit<FactionEntry, "roles"> & { draftId: string; roles: RoleDraft[] };
+
+function createRole(): RoleDraft {
+  return { draftId: crypto.randomUUID(), role: "", duration: "", blurb: "" };
+}
+
+const guildFields = [
+  { key: "institution", label: "Institution", maxLength: 160 },
+  { key: "role", label: "Program or stream", maxLength: 160 },
+  { key: "duration", label: "Duration", maxLength: 80 },
+  { key: "location", label: "Location", maxLength: 120 },
+  { key: "flavor", label: "Quote", maxLength: 400 },
+] as const;
 
 // ─── Reusable section shell ─────────────────────────────────────────────
 function Section({
@@ -51,14 +69,16 @@ function Field({
   label,
   children,
   hint,
+  htmlFor,
 }: {
   label: string;
   children: React.ReactNode;
   hint?: string;
+  htmlFor?: string;
 }) {
   return (
     <div className="space-y-1.5">
-      <label className="font-mono text-[11px] text-text-muted uppercase tracking-[0.08em]">
+      <label htmlFor={htmlFor} className="font-mono text-[11px] text-text-muted uppercase tracking-[0.08em]">
         {label}
       </label>
       {children}
@@ -67,14 +87,83 @@ function Field({
   );
 }
 
+function LogoField({
+  id, label, logo, disabled, uploading, error, onPick, onRemove,
+}: {
+  id: string;
+  label: string;
+  logo?: string | null;
+  disabled: boolean;
+  uploading: boolean;
+  error?: string;
+  onPick: (file: File) => void;
+  onRemove: () => void;
+}) {
+  const src = getOrganizationLogoSrc(logo);
+
+  return (
+    <Field label={label} htmlFor={id}>
+      {src && (
+        <div className="flex items-center gap-2">
+          <div className="relative size-14 rounded-sm border border-border-pixel bg-bg-elevated">
+            <Image src={src} alt="" fill sizes="56px" className="object-contain p-1" />
+          </div>
+          <Button
+            type="button"
+            aria-label={`Remove ${label.toLowerCase()}`}
+            onClick={onRemove}
+            disabled={disabled}
+            className="h-8 border border-border-pixel bg-transparent px-2 text-xs text-text-primary hover:bg-bg-elevated"
+          >
+            Remove logo
+          </Button>
+        </div>
+      )}
+      <Input
+        id={id}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        disabled={disabled}
+        className="h-auto w-full min-w-0 border-border-pixel bg-bg-base px-2 py-1.5 text-xs file:mr-2 file:text-text-primary"
+        onChange={(e) => {
+          const file = e.currentTarget.files?.[0];
+          e.currentTarget.value = "";
+          if (file) onPick(file);
+        }}
+      />
+      {uploading && <p role="status" className="text-xs text-text-muted">Uploading logo…</p>}
+      {error && <p role="alert" className="text-xs text-accent-red">{error}</p>}
+    </Field>
+  );
+}
+
 // ─── Main client ────────────────────────────────────────────────────────
 export default function AboutAdminClient({ initial }: Props) {
   // Origin
   const [origin, setOrigin] = useState(initial.origin);
   // Guild
-  const [guild, setGuild] = useState(initial.guild);
+  const [guilds, setGuilds] = useState<Record<GuildSlot, GuildEntry>>(() => {
+    const { seniorSecondary, highSchool, ...current } = initial.guild;
+    return {
+      current,
+      seniorSecondary: seniorSecondary ?? defaultSchoolGuilds.seniorSecondary,
+      highSchool: highSchool ?? defaultSchoolGuilds.highSchool,
+    };
+  });
+  const [uploadingLogo, setUploadingLogo] = useState<string | null>(null);
+  const [logoError, setLogoError] = useState<{ id: string; message: string } | null>(null);
   // Factions
-  const [factions, setFactions] = useState<FactionEntry[]>(initial.factions);
+  const [factions, setFactions] = useState<FactionDraft[]>(() =>
+    initial.factions.map((faction, index) => ({
+      ...faction,
+      draftId: `faction-${index}`,
+      roles: faction.roles.map((role, roleIndex) => ({
+        ...role,
+        draftId: `role-${roleIndex}`,
+        hasLegacyDuration: Boolean(role.duration),
+      })),
+    })),
+  );
   // Stats — store skills as comma string for easy editing
   const [stats, setStats] = useState<{ label: string; skills: string }[]>(
     initial.stats.map((s) => ({ label: s.label, skills: s.skills.join(", ") }))
@@ -87,16 +176,39 @@ export default function AboutAdminClient({ initial }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
+  const updateGuild = (slot: GuildSlot, patch: Partial<GuildEntry>) => {
+    setGuilds((current) => ({ ...current, [slot]: { ...current[slot], ...patch } }));
+    setSavedAt(null);
+  };
+
+  const uploadLogo = async (id: string, folder: string, file: File, onUploaded: (logo: string) => void) => {
+    if (loading || uploadingLogo) return;
+    setUploadingLogo(id);
+    setLogoError(null);
+    try {
+      onUploaded(await uploadImage(file, folder));
+    } catch (err) {
+      setLogoError({ id, message: err instanceof Error ? err.message : "Logo upload failed." });
+    } finally {
+      setUploadingLogo(null);
+    }
+  };
+
   // ── Factions handlers
-  const addFaction = () =>
-    setFactions((arr) => [
-      ...arr,
-      { org: "", role: "", duration: "", blurb: "", cls: "violet" },
-    ]);
-  const updateFaction = (i: number, patch: Partial<FactionEntry>) =>
-    setFactions((arr) => arr.map((f, idx) => (idx === i ? { ...f, ...patch } : f)));
-  const removeFaction = (i: number) =>
-    setFactions((arr) => arr.filter((_, idx) => idx !== i));
+  const changeFactions = (update: (current: FactionDraft[]) => FactionDraft[]) => {
+    setFactions(update);
+    setSavedAt(null);
+  };
+  const addFaction = () => {
+    const faction: FactionDraft = { draftId: crypto.randomUUID(), org: "", cls: "violet", roles: [createRole()] };
+    changeFactions((current) => [...current, faction]);
+  };
+  const updateFaction = (id: string, update: (faction: FactionDraft) => FactionDraft) =>
+    changeFactions((current) => current.map((faction) => faction.draftId === id ? update(faction) : faction));
+  const updateRoles = (factionId: string, update: (roles: RoleDraft[]) => RoleDraft[]) =>
+    updateFaction(factionId, (faction) => ({ ...faction, roles: update(faction.roles) }));
+  const updateRole = (factionId: string, roleId: string, patch: Partial<FactionRole>) =>
+    updateRoles(factionId, (roles) => roles.map((role) => role.draftId === roleId ? { ...role, ...patch } : role));
 
   // ── Stats handlers
   const addStat = () => setStats((arr) => [...arr, { label: "", skills: "" }]);
@@ -107,6 +219,7 @@ export default function AboutAdminClient({ initial }: Props) {
   // ── Submit
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading || uploadingLogo) return;
     setError(null);
     setSavedAt(null);
     setLoading(true);
@@ -117,10 +230,17 @@ export default function AboutAdminClient({ initial }: Props) {
         level: Number(origin.level) || 0,
       },
       guild: {
-        ...guild,
-        logo: guild.logo || null,
+        ...guilds.current,
+        logo: guilds.current.logo || null,
+        seniorSecondary: guilds.seniorSecondary,
+        highSchool: guilds.highSchool,
       },
-      factions,
+      factions: factions.map(({ org, cls, logo, roles }) => ({
+        org,
+        cls,
+        logo,
+        roles: roles.map(({ draftId, hasLegacyDuration, ...role }) => role),
+      })),
       stats: stats
         .map((s) => ({
           label: s.label.trim(),
@@ -169,7 +289,7 @@ export default function AboutAdminClient({ initial }: Props) {
             About Page
           </h1>
           <p className="font-mono text-[12px] text-text-muted">
-            Edit each chapter. Changes appear on the public /about page after save (revalidates every 60s).
+            Changes appear on the public About page after you save.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -178,7 +298,7 @@ export default function AboutAdminClient({ initial }: Props) {
           )}
           <Button
             onClick={handleSave}
-            disabled={loading}
+            disabled={loading || uploadingLogo !== null}
             className="bg-accent-violet text-white hover:brightness-110"
           >
             {loading ? (
@@ -247,125 +367,196 @@ export default function AboutAdminClient({ initial }: Props) {
         </Section>
 
         {/* CHAPTER 02 — GUILD */}
-        <Section title="Chapter 02 · Guild" subtitle="Education / institution card">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <Field label="Institution">
-              <Input
-                className={inputCls}
-                value={guild.institution}
-                onChange={(e) => setGuild({ ...guild, institution: e.target.value })}
-              />
-            </Field>
-            <Field label="Role / Program">
-              <Input
-                className={inputCls}
-                value={guild.role}
-                onChange={(e) => setGuild({ ...guild, role: e.target.value })}
-                placeholder="Computer Science · Batch 2"
-              />
-            </Field>
-            <Field label="Duration">
-              <Input
-                className={inputCls}
-                value={guild.duration}
-                onChange={(e) => setGuild({ ...guild, duration: e.target.value })}
-                placeholder="2024 → PRESENT"
-              />
-            </Field>
-            <Field label="Location">
-              <Input
-                className={inputCls}
-                value={guild.location}
-                onChange={(e) => setGuild({ ...guild, location: e.target.value })}
-              />
-            </Field>
+        <Section title="Chapter 02 · Guild" subtitle="Logos can be JPEG, PNG or WebP, up to 5 MB each.">
+          <div className="grid gap-4 lg:grid-cols-3">
+            {GUILD_SLOTS.map(({ key, label }) => {
+              const guild = guilds[key];
+              const logoId = `guild-${key}-logo`;
+
+              return (
+                <fieldset key={key} disabled={loading} className="min-w-0 space-y-3 rounded-sm border border-border-pixel bg-bg-base/60 p-4">
+                  <legend className="px-1.5 text-sm text-text-primary">{label}</legend>
+                  {guildFields.map((field) => {
+                    const id = `guild-${key}-${field.key}`;
+                    return (
+                      <Field key={field.key} label={field.label} htmlFor={id}>
+                        <Input
+                          id={id}
+                          className={inputCls}
+                          maxLength={field.maxLength}
+                          value={guild[field.key]}
+                          onChange={(e) => updateGuild(key, { [field.key]: e.target.value })}
+                        />
+                      </Field>
+                    );
+                  })}
+                  <LogoField
+                    id={logoId}
+                    label="School logo"
+                    logo={guild.logo}
+                    disabled={uploadingLogo !== null}
+                    uploading={uploadingLogo === logoId}
+                    error={logoError?.id === logoId ? logoError.message : undefined}
+                    onPick={(file) => void uploadLogo(logoId, GUILD_LOGO_FOLDER, file, (logo) => updateGuild(key, { logo }))}
+                    onRemove={() => updateGuild(key, { logo: null })}
+                  />
+                </fieldset>
+              );
+            })}
           </div>
-          <Field label="Flavor quote" hint="Short pull-quote shown under the card.">
-            <Input
-              className={inputCls}
-              value={guild.flavor}
-              onChange={(e) => setGuild({ ...guild, flavor: e.target.value })}
-            />
-          </Field>
         </Section>
 
         {/* CHAPTER 03 — FACTIONS */}
-        <Section title="Chapter 03 · Factions" subtitle="Organizations / clubs / programs">
-          {factions.map((f, i) => (
-            <div
-              key={i}
-              className="border border-border-pixel rounded-sm p-4 bg-bg-base/60 space-y-3"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] text-text-muted">
-                  Faction #{i + 1}
-                </span>
+        <Section title="Chapter 03 · Factions" subtitle="Add every position under its organization. Roles appear in the order you enter them.">
+          {factions.map(({ draftId, org, cls, logo, roles }) => (
+            <fieldset key={draftId} disabled={loading} className="min-w-0 space-y-4 rounded-sm border border-border-pixel bg-bg-base/60 p-4">
+              <legend className="px-1.5 text-sm font-bold text-text-primary">{org.trim() || "New faction"}</legend>
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                <Field label="Organization" htmlFor={`${draftId}-org`}>
+                  <Input
+                    id={`${draftId}-org`}
+                    className={inputCls}
+                    required
+                    maxLength={120}
+                    value={org}
+                    onChange={(e) => {
+                      const value = e.currentTarget.value;
+                      updateFaction(draftId, (faction) => ({ ...faction, org: value }));
+                    }}
+                  />
+                </Field>
                 <Button
                   type="button"
-                  onClick={() => removeFaction(i)}
-                  className="h-8 px-2 text-accent-red bg-transparent hover:bg-accent-red/10"
+                  aria-label={`Remove faction ${org || "draft"}`}
+                  disabled={uploadingLogo === `${draftId}-logo`}
+                  onClick={() => changeFactions((current) => current.filter((faction) => faction.draftId !== draftId))}
+                  className="justify-self-start bg-transparent text-accent-red hover:bg-accent-red/10"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="mr-2 size-4" aria-hidden="true" /> Remove
                 </Button>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <Field label="Org">
-                  <Input
-                    className={inputCls}
-                    value={f.org}
-                    onChange={(e) => updateFaction(i, { org: e.target.value })}
-                  />
-                </Field>
-                <Field label="Role">
-                  <Input
-                    className={inputCls}
-                    value={f.role}
-                    onChange={(e) => updateFaction(i, { role: e.target.value })}
-                  />
-                </Field>
-                <Field label="Duration">
-                  <Input
-                    className={inputCls}
-                    value={f.duration}
-                    onChange={(e) => updateFaction(i, { duration: e.target.value })}
-                  />
-                </Field>
-                <Field label="Color theme">
-                  <select
-                    className={inputCls}
-                    value={f.cls}
-                    onChange={(e) =>
-                      updateFaction(i, { cls: e.target.value as FactionEntry["cls"] })
-                    }
-                  >
-                    <option value="gold">Gold</option>
-                    <option value="teal">Teal</option>
-                    <option value="violet">Violet</option>
-                  </select>
-                </Field>
-              </div>
-              <Field label="Blurb">
-                <textarea
-                  className="flex min-h-[70px] w-full rounded-sm border border-border-pixel bg-bg-base px-3 py-2 text-sm font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-violet"
-                  value={f.blurb}
-                  onChange={(e) => updateFaction(i, { blurb: e.target.value })}
+
+              <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
+                <fieldset className="min-w-0">
+                  <legend className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-text-muted">Color theme</legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {FACTION_COLORS.map((color) => (
+                      <label key={color} className="cursor-pointer">
+                        <input
+                          className="peer sr-only"
+                          type="radio"
+                          name={`${draftId}-color`}
+                          value={color}
+                          checked={cls === color}
+                          onChange={() => updateFaction(draftId, (faction) => ({ ...faction, cls: color }))}
+                        />
+                        <span className="flex items-center gap-1.5 rounded-sm border border-border-pixel bg-bg-base px-2 py-1 text-xs capitalize text-text-muted peer-checked:border-text-muted peer-checked:bg-bg-elevated peer-checked:text-text-primary peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-accent-violet">
+                          <span aria-hidden="true" className="size-3 rounded-sm" style={{ backgroundColor: FACTION_COLOR_HEX[color] }} />
+                          {color}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <LogoField
+                  id={`${draftId}-logo`}
+                  label="Faction logo"
+                  logo={logo}
+                  disabled={uploadingLogo !== null}
+                  uploading={uploadingLogo === `${draftId}-logo`}
+                  error={logoError?.id === `${draftId}-logo` ? logoError.message : undefined}
+                  onPick={(file) => void uploadLogo(`${draftId}-logo`, FACTION_LOGO_FOLDER, file, (logo) =>
+                    updateFaction(draftId, (faction) => ({ ...faction, logo })),
+                  )}
+                  onRemove={() => updateFaction(draftId, (faction) => ({ ...faction, logo: null }))}
                 />
-              </Field>
-            </div>
+              </div>
+
+              {roles.map((role, roleIndex) => {
+                const prefix = `${draftId}-${role.draftId}`;
+                const patch = (value: Partial<FactionRole>) => updateRole(draftId, role.draftId, value);
+
+                return (
+                  <fieldset key={role.draftId} className="min-w-0 space-y-3 rounded-sm border border-border-pixel bg-bg-surface p-3">
+                    <legend className="px-1.5 text-xs text-text-primary">Role {roleIndex + 1}</legend>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field label="Role title" htmlFor={`${prefix}-title`}>
+                        <Input id={`${prefix}-title`} className={inputCls} required maxLength={120} value={role.role} onChange={(e) => patch({ role: e.currentTarget.value })} />
+                      </Field>
+                      <Field label="Location (optional)" htmlFor={`${prefix}-location`}>
+                        <Input id={`${prefix}-location`} className={inputCls} maxLength={120} value={role.location ?? ""} onChange={(e) => patch({ location: e.currentTarget.value })} />
+                      </Field>
+                      <Field label="Start date" htmlFor={`${prefix}-start`}>
+                        <Input id={`${prefix}-start`} className={inputCls} type="date" max={role.endDate} value={role.startDate ?? ""} onChange={(e) => patch({ startDate: e.currentTarget.value || undefined })} />
+                      </Field>
+                      <Field label="End date" htmlFor={`${prefix}-end`}>
+                        <Input id={`${prefix}-end`} className={inputCls} type="date" min={role.startDate} value={role.endDate ?? ""} disabled={role.ongoing} onChange={(e) => patch({ endDate: e.currentTarget.value || undefined })} />
+                      </Field>
+                    </div>
+                    <label className="flex w-fit items-center gap-2 text-xs text-text-primary">
+                      <input
+                        type="checkbox"
+                        className="accent-accent-teal"
+                        checked={role.ongoing ?? false}
+                        onChange={(e) => patch({ ongoing: e.currentTarget.checked, endDate: undefined })}
+                      />
+                      Ongoing role
+                    </label>
+                    {role.hasLegacyDuration && !role.startDate && !role.endDate && !role.ongoing && (
+                      <Field label="Existing date range" htmlFor={`${prefix}-duration`} hint="Keep this text or set dates above.">
+                        <Input id={`${prefix}-duration`} className={inputCls} maxLength={80} value={role.duration} onChange={(e) => patch({ duration: e.currentTarget.value })} />
+                      </Field>
+                    )}
+                    <Field label="Description" htmlFor={`${prefix}-description`}>
+                      <textarea
+                        id={`${prefix}-description`}
+                        className="block min-h-20 w-full rounded-sm border border-border-pixel bg-bg-base px-3 py-2 text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-violet"
+                        maxLength={600}
+                        value={role.blurb}
+                        onChange={(e) => patch({ blurb: e.currentTarget.value })}
+                      />
+                    </Field>
+                    <Field label="Related link (optional)" htmlFor={`${prefix}-link`}>
+                      <Input id={`${prefix}-link`} className={inputCls} type="url" maxLength={300} value={role.link ?? ""} onChange={(e) => patch({ link: e.currentTarget.value })} />
+                    </Field>
+                    {roles.length > 1 && (
+                      <Button
+                        type="button"
+                        onClick={() => updateRoles(draftId, (current) => current.filter((item) => item.draftId !== role.draftId))}
+                        className="h-8 bg-transparent px-2 text-xs text-accent-red hover:bg-accent-red/10"
+                      >
+                        <Trash2 className="mr-2 size-3.5" aria-hidden="true" /> Remove role
+                      </Button>
+                    )}
+                  </fieldset>
+                );
+              })}
+              <Button
+                type="button"
+                onClick={() => {
+                  const role = createRole();
+                  updateRoles(draftId, (current) => [...current, role]);
+                }}
+                className="border border-border-pixel bg-transparent text-text-primary hover:bg-bg-elevated"
+              >
+                <Plus className="mr-2 size-4" aria-hidden="true" /> Add role
+              </Button>
+            </fieldset>
           ))}
           <Button
             type="button"
+            disabled={loading}
             onClick={addFaction}
-            className="bg-transparent border border-accent-violet text-accent-violet hover:bg-accent-violet/10"
+            className="border border-accent-violet bg-transparent text-accent-violet hover:bg-accent-violet/10"
           >
-            <Plus className="w-4 h-4 mr-2" /> Add faction
+            <Plus className="mr-2 size-4" aria-hidden="true" /> Add faction
           </Button>
         </Section>
 
         {/* CHAPTER 04 — STATS */}
         <Section
           title="Chapter 04 · Stats"
-          subtitle="Skill categories. Use ALL CAPS labels (FRONTEND / BACKEND / LANGUAGES / TOOLS) to get matching pixel icons; other labels still render text-only."
+          subtitle="Frontend, Backend, Languages, and Tools each have a dedicated color and icon."
         >
           {stats.map((s, i) => (
             <div
@@ -473,7 +664,7 @@ export default function AboutAdminClient({ initial }: Props) {
           )}
           <Button
             type="submit"
-            disabled={loading}
+            disabled={loading || uploadingLogo !== null}
             className="bg-accent-violet text-white hover:brightness-110"
           >
             {loading ? (
