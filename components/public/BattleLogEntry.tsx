@@ -101,7 +101,7 @@ export function BattleLogEntry({ entry, index, onOpen }: BattleLogEntryProps) {
         </p>
 
         {photos.length > 0 ? (
-          <div className="relative mx-auto mt-3 max-w-sm rounded-sm border border-border-pixel bg-black" role="group" aria-label="Entry photos">
+          <div className="relative mt-3 rounded-sm border border-border-pixel bg-black" role="group" aria-label="Entry photos">
             <div
               ref={photoStrip}
               onScroll={({ currentTarget: strip }) => {
@@ -109,7 +109,7 @@ export function BattleLogEntry({ entry, index, onOpen }: BattleLogEntryProps) {
                 const visibleIndex = Math.round(strip.scrollLeft / strip.clientWidth);
                 setPhotoIndex(Math.max(0, Math.min(visibleIndex, photos.length - 1)));
               }}
-              className="no-scrollbar flex aspect-[3/4] w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-sm motion-safe:scroll-smooth"
+              className="no-scrollbar flex aspect-[4/3] w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-sm motion-safe:scroll-smooth"
             >
               {photos.map((photo, i) => (
                 <button
@@ -124,7 +124,7 @@ export function BattleLogEntry({ entry, index, onOpen }: BattleLogEntryProps) {
                     src={optimizeCloudinaryUrl(photo)}
                     crop={entry.photo_crops?.[i]}
                     alt=""
-                    sizes="min(calc(100vw - 136px), 24rem)"
+                    sizes="min(calc(100vw - 136px), 42rem)"
                   />
                 </button>
               ))}

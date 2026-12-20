@@ -101,12 +101,12 @@ export function FeedPhotoFraming({ src, number, crop, onChange, onDone }: Props)
 
       <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div
-          className={cn("relative mx-auto aspect-[3/4] w-full max-w-48 select-none overflow-hidden rounded-sm bg-black", crop && "touch-none cursor-grab active:cursor-grabbing")}
+          className={cn("relative mx-auto aspect-[4/3] w-full max-w-56 select-none overflow-hidden rounded-sm bg-black", crop && "touch-none cursor-grab active:cursor-grabbing")}
           onPointerDown={startDrag}
           onPointerMove={moveDrag}
           onLostPointerCapture={endDrag}
         >
-          <FeedPhotoImage src={src} crop={crop} alt="3:4 framing preview" sizes="192px" />
+          <FeedPhotoImage src={src} crop={crop} alt="4:3 framing preview" sizes="224px" />
         </div>
 
         {crop && (

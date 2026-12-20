@@ -130,12 +130,12 @@ export function BattleLogModal({ entry, initialPhotoIndex, onClose }: Props) {
                 onTouchStart={(e) => onDown(e.touches[0].clientX)}
                 onTouchEnd={(e) => onUp(e.changedTouches[0].clientX)}
               >
-                <div className="relative aspect-[3/4] w-full max-w-[min(28rem,55dvh)] overflow-hidden bg-black">
+                <div className="relative aspect-[4/3] w-full max-w-[100dvh] overflow-hidden bg-black">
                   <FeedPhotoImage
                     src={optimizeCloudinaryUrl(photos[idx])}
                     crop={entry.photo_crops?.[idx]}
                     alt={entry.title ? `${entry.title}, photo ${idx + 1}` : `Milestone photo ${idx + 1}`}
-                    sizes="min(calc(100vw - 52px), 28rem, 55dvh)"
+                    sizes="(min-width: 1024px) min(34rem, 100dvh), min(calc(100vw - 52px), 100dvh)"
                     priority
                   />
 
@@ -215,7 +215,7 @@ export function BattleLogModal({ entry, initialPhotoIndex, onClose }: Props) {
                         onClick={() => setIdx(i)}
                         aria-label={`Photo ${i + 1}`}
                         aria-pressed={i === idx}
-                        className="relative aspect-[3/4] bg-black border overflow-hidden cursor-pointer transition-all"
+                        className="relative aspect-[4/3] bg-black border overflow-hidden cursor-pointer transition-all"
                         style={{
                           borderColor: i === idx ? cat : "#2a2d4a",
                           boxShadow:

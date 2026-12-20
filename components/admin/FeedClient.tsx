@@ -253,7 +253,7 @@ export default function FeedClient({ initialFeed }: { initialFeed: FeedEntry[] }
                 <td className="px-6 py-4">
                   <div className="flex items-center gap-3 min-w-40 max-w-lg">
                     {entry.photos?.[0] && (
-                      <div className="relative aspect-[3/4] w-12 shrink-0 overflow-hidden rounded bg-black">
+                      <div className="relative aspect-[4/3] w-12 shrink-0 overflow-hidden rounded bg-black">
                         <FeedPhotoImage src={entry.photos[0]} crop={entry.photo_crops?.[0]} alt="" sizes="48px" />
                       </div>
                     )}
@@ -269,7 +269,7 @@ export default function FeedClient({ initialFeed }: { initialFeed: FeedEntry[] }
                       <ExternalLink className="h-4 w-4" />
                     </a>
                   )}
-                  <Button onClick={() => openModal(entry)} aria-label="Edit entry" className="h-8 px-2 bg-transparent hover:bg-border-pixel/50">
+                  <Button onClick={() => openModal(entry)} aria-label="Edit entry" className="h-8 px-2 bg-transparent text-text-primary hover:bg-border-pixel/50">
                     <Edit2 className="h-4 w-4" />
                   </Button>
                   <Button onClick={() => handleDelete(entry.id)} aria-label="Delete entry" className="h-8 px-2 text-accent-red bg-transparent hover:bg-accent-red/10">
@@ -362,7 +362,7 @@ export default function FeedClient({ initialFeed }: { initialFeed: FeedEntry[] }
                       <ol className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                         {photos.map((photo, index) => (
                           <li key={photo.id} className="min-w-0 overflow-hidden rounded border border-border-pixel">
-                            <div className="relative aspect-[3/4] overflow-hidden bg-black">
+                            <div className="relative aspect-[4/3] overflow-hidden bg-black">
                               <FeedPhotoImage src={photo.preview} crop={photo.crop} alt={`Preview of photo ${index + 1}`} sizes="160px" />
                               {index === 0 && <span className="absolute left-1 top-1 rounded bg-bg-base px-1.5 py-0.5 text-xs text-text-primary">Cover</span>}
                             </div>
