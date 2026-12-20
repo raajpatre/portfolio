@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import { X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { FeedPhotoImage } from "@/components/FeedPhotoImage";
 import { optimizeCloudinaryUrl } from "@/lib/utils";
 import { formatFeedDate } from "@/lib/feed";
 import { CATEGORY_META } from "./BattleLogIcons";
@@ -83,7 +83,7 @@ export function BattleLogModal({ entry, initialPhotoIndex, onClose }: Props) {
         aria-labelledby="battle-log-entry-title"
       >
         <motion.div
-          className="w-full max-w-[960px] max-h-[calc(100vh-48px)] bg-bg-surface border-2 rounded-sm flex flex-col overflow-hidden"
+          className="w-full max-w-[960px] max-h-[calc(100dvh-48px)] bg-bg-surface border-2 rounded-sm flex flex-col overflow-hidden"
           style={{ borderColor: cat, boxShadow: `0 0 24px ${cat}, 0 0 0 1px ${cat}` }}
           initial={{ opacity: 0, scale: 0.94 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -92,7 +92,7 @@ export function BattleLogModal({ entry, initialPhotoIndex, onClose }: Props) {
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-border-pixel gap-3">
+          <div className="flex shrink-0 items-center justify-between px-4 sm:px-5 py-3.5 border-b border-border-pixel gap-3">
             <div className="flex items-center gap-3.5">
               <span
                 className="font-pixel text-[8px] tracking-[0.12em] inline-flex items-center gap-2"
@@ -124,75 +124,63 @@ export function BattleLogModal({ entry, initialPhotoIndex, onClose }: Props) {
             {/* Carousel */}
             {photoCount > 0 && (
               <div
-                className="relative bg-bg-base border-b lg:border-b-0 lg:border-r border-border-pixel flex items-center justify-center overflow-hidden select-none min-h-[260px] lg:min-h-[360px]"
+                className="flex items-center justify-center border-b border-border-pixel bg-bg-base select-none lg:border-b-0 lg:border-r"
                 onMouseDown={(e) => onDown(e.clientX)}
                 onMouseUp={(e) => onUp(e.clientX)}
                 onTouchStart={(e) => onDown(e.touches[0].clientX)}
                 onTouchEnd={(e) => onUp(e.changedTouches[0].clientX)}
               >
-                {photoCount > 1 && (
-                  <span aria-live="polite" className="absolute top-3 left-3 z-10 font-pixel text-[8px] text-text-muted bg-bg-base/70 shadow-[0_0_0_1px_#2a2d4a] px-2 py-1.5 tracking-[0.1em]">
-                    PHOTO {idx + 1} / {photoCount}
-                  </span>
-                )}
+                <div className="relative aspect-[3/4] w-full max-w-[min(28rem,55dvh)] overflow-hidden bg-black">
+                  <FeedPhotoImage
+                    src={optimizeCloudinaryUrl(photos[idx])}
+                    crop={entry.photo_crops?.[idx]}
+                    alt={entry.title ? `${entry.title}, photo ${idx + 1}` : `Milestone photo ${idx + 1}`}
+                    sizes="min(calc(100vw - 52px), 28rem, 55dvh)"
+                    priority
+                  />
 
-                <div
-                  className="relative w-full aspect-[4/3] max-h-[520px]"
-                  style={{
-                    background:
-                      "linear-gradient(rgba(124,109,245,0.04) 1px, transparent 1px) 0 0 / 32px 32px, linear-gradient(90deg, rgba(124,109,245,0.04) 1px, transparent 1px) 0 0 / 32px 32px, #0a0c1a",
-                  }}
-                >
-                  <div className="absolute inset-3">
-                    <Image
-                      src={optimizeCloudinaryUrl(photos[idx])}
-                      alt={entry.title ? `${entry.title}, photo ${idx + 1}` : `Milestone photo ${idx + 1}`}
-                      fill
-                      className="object-contain"
-                      sizes="(max-width:1024px) 100vw, 60vw"
-                      priority
-                    />
-                  </div>
+                  {photoCount > 1 && (
+                    <>
+                      <span aria-live="polite" className="absolute top-3 left-3 z-10 font-pixel text-[8px] text-text-muted bg-bg-base/70 shadow-[0_0_0_1px_#2a2d4a] px-2 py-1.5 tracking-[0.1em]">
+                        PHOTO {idx + 1} / {photoCount}
+                      </span>
+                      <button
+                        onClick={prev}
+                        aria-label="Previous"
+                        className="absolute top-1/2 -translate-y-1/2 left-2.5 w-9 h-9 flex items-center justify-center bg-bg-surface text-text-primary border-2 rounded-sm cursor-pointer transition-all hover:scale-105 z-10 font-pixel text-[12px]"
+                        style={{ borderColor: cat, boxShadow: `0 0 10px ${cat}, 0 0 0 1px ${cat}` }}
+                      >
+                        ◀
+                      </button>
+                      <button
+                        onClick={next}
+                        aria-label="Next"
+                        className="absolute top-1/2 -translate-y-1/2 right-2.5 w-9 h-9 flex items-center justify-center bg-bg-surface text-text-primary border-2 rounded-sm cursor-pointer transition-all hover:scale-105 z-10 font-pixel text-[12px]"
+                        style={{ borderColor: cat, boxShadow: `0 0 10px ${cat}, 0 0 0 1px ${cat}` }}
+                      >
+                        ▶
+                      </button>
+
+                      <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+                        {Array.from({ length: photoCount }).map((_, i) => (
+                          <button
+                            key={i}
+                            onClick={() => setIdx(i)}
+                            aria-label={`Photo ${i + 1}`}
+                            className="w-2 h-2 cursor-pointer"
+                            style={{
+                              background: i === idx ? cat : "transparent",
+                              boxShadow:
+                                i === idx
+                                  ? `0 0 8px ${cat}, 0 0 0 1px ${cat}`
+                                  : "0 0 0 1px #2a2d4a",
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </div>
-
-                {photoCount > 1 && (
-                  <>
-                    <button
-                      onClick={prev}
-                      aria-label="Previous"
-                      className="absolute top-1/2 -translate-y-1/2 left-2.5 w-9 h-9 flex items-center justify-center bg-bg-surface text-text-primary border-2 rounded-sm cursor-pointer transition-all hover:scale-105 z-10 font-pixel text-[12px]"
-                      style={{ borderColor: cat, boxShadow: `0 0 10px ${cat}, 0 0 0 1px ${cat}` }}
-                    >
-                      ◀
-                    </button>
-                    <button
-                      onClick={next}
-                      aria-label="Next"
-                      className="absolute top-1/2 -translate-y-1/2 right-2.5 w-9 h-9 flex items-center justify-center bg-bg-surface text-text-primary border-2 rounded-sm cursor-pointer transition-all hover:scale-105 z-10 font-pixel text-[12px]"
-                      style={{ borderColor: cat, boxShadow: `0 0 10px ${cat}, 0 0 0 1px ${cat}` }}
-                    >
-                      ▶
-                    </button>
-
-                    <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
-                      {Array.from({ length: photoCount }).map((_, i) => (
-                        <button
-                          key={i}
-                          onClick={() => setIdx(i)}
-                          aria-label={`Photo ${i + 1}`}
-                          className="w-2 h-2 cursor-pointer"
-                          style={{
-                            background: i === idx ? cat : "transparent",
-                            boxShadow:
-                              i === idx
-                                ? `0 0 8px ${cat}, 0 0 0 1px ${cat}`
-                                : "0 0 0 1px #2a2d4a",
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </>
-                )}
               </div>
             )}
 
@@ -227,7 +215,7 @@ export function BattleLogModal({ entry, initialPhotoIndex, onClose }: Props) {
                         onClick={() => setIdx(i)}
                         aria-label={`Photo ${i + 1}`}
                         aria-pressed={i === idx}
-                        className="relative aspect-square bg-bg-elevated border overflow-hidden cursor-pointer transition-all"
+                        className="relative aspect-[3/4] bg-black border overflow-hidden cursor-pointer transition-all"
                         style={{
                           borderColor: i === idx ? cat : "#2a2d4a",
                           boxShadow:
@@ -236,11 +224,10 @@ export function BattleLogModal({ entry, initialPhotoIndex, onClose }: Props) {
                               : "0 0 0 1px #2a2d4a",
                         }}
                       >
-                        <Image
+                        <FeedPhotoImage
                           src={optimizeCloudinaryUrl(src)}
+                          crop={entry.photo_crops?.[i]}
                           alt=""
-                          fill
-                          className="object-cover"
                           sizes="120px"
                         />
                       </button>

@@ -1,22 +1,20 @@
 "use client";
 
-import Image from "next/image";
 import { motion } from "framer-motion";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Images } from "lucide-react";
 import { useRef, useState } from "react";
-import { formatFeedDate, type FeedCategory } from "@/lib/feed";
+import { FeedPhotoImage } from "@/components/FeedPhotoImage";
+import { formatFeedDate, type FeedCategory, type FeedEntryPhotos } from "@/lib/feed";
 import { cn, optimizeCloudinaryUrl } from "@/lib/utils";
 import { CATEGORY_META } from "./BattleLogIcons";
 
-export interface FeedEntryData {
+export interface FeedEntryData extends FeedEntryPhotos {
   id: string;
   title?: string | null;
   content: string;
   category: FeedCategory;
   entry_date: string;
   link_url: string | null;
-  /** Ordered Cloudinary URLs. The first photo is the cover. */
-  photos?: string[];
   /** Optional longer description shown in modal. */
   detail?: string;
 }
@@ -103,7 +101,7 @@ export function BattleLogEntry({ entry, index, onOpen }: BattleLogEntryProps) {
         </p>
 
         {photos.length > 0 ? (
-          <div className="relative mt-3 rounded-sm border border-border-pixel bg-bg-base" role="group" aria-label="Entry photos">
+          <div className="relative mx-auto mt-3 max-w-sm rounded-sm border border-border-pixel bg-black" role="group" aria-label="Entry photos">
             <div
               ref={photoStrip}
               onScroll={({ currentTarget: strip }) => {
@@ -111,7 +109,7 @@ export function BattleLogEntry({ entry, index, onOpen }: BattleLogEntryProps) {
                 const visibleIndex = Math.round(strip.scrollLeft / strip.clientWidth);
                 setPhotoIndex(Math.max(0, Math.min(visibleIndex, photos.length - 1)));
               }}
-              className="no-scrollbar flex aspect-[4/3] w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-sm motion-safe:scroll-smooth sm:aspect-[16/9] sm:max-h-[320px]"
+              className="no-scrollbar flex aspect-[3/4] w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-sm motion-safe:scroll-smooth"
             >
               {photos.map((photo, i) => (
                 <button
@@ -120,15 +118,13 @@ export function BattleLogEntry({ entry, index, onOpen }: BattleLogEntryProps) {
                   tabIndex={i === photoIndex ? 0 : -1}
                   onClick={() => onOpen?.(entry, i)}
                   aria-label={`Open photo ${i + 1} of ${photos.length}${entry.title ? ` for ${entry.title}` : ""}`}
-                  className="group/photo relative w-full shrink-0 snap-start snap-always cursor-pointer overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--cat)] focus-visible:after:pointer-events-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[var(--cat)]"
+                  className="relative w-full shrink-0 snap-start snap-always cursor-pointer overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--cat)] focus-visible:after:pointer-events-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[var(--cat)]"
                 >
-                  <Image
+                  <FeedPhotoImage
                     src={optimizeCloudinaryUrl(photo)}
+                    crop={entry.photo_crops?.[i]}
                     alt=""
-                    fill
-                    draggable={false}
-                    sizes="(max-width: 639px) calc(100vw - 120px), (max-width: 879px) calc(100vw - 156px), 680px"
-                    className="object-cover transition-transform duration-300 motion-safe:group-hover/photo:scale-[1.025]"
+                    sizes="min(calc(100vw - 136px), 24rem)"
                   />
                 </button>
               ))}
@@ -155,7 +151,7 @@ export function BattleLogEntry({ entry, index, onOpen }: BattleLogEntryProps) {
                 </button>
               </>
             )}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 rounded-b-sm bg-gradient-to-t from-bg-base/90 to-transparent px-3 pb-3 pt-10 sm:px-4 sm:pb-4">
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-3 pb-3 sm:px-4 sm:pb-4">
               <span className="inline-flex items-center gap-2 rounded-sm border border-white/20 bg-bg-base/85 px-2.5 py-2 font-pixel text-[7px] tracking-wide text-text-primary">
                 <Images className="size-3.5" style={{ color: meta.color }} aria-hidden="true" />
                 {photos.length === 1 ? "VIEW PHOTO" : (
@@ -164,7 +160,9 @@ export function BattleLogEntry({ entry, index, onOpen }: BattleLogEntryProps) {
                   </span>
                 )}
               </span>
-              <ArrowUpRight className="size-4 text-white" aria-hidden="true" />
+              <span className="rounded-sm border border-white/20 bg-bg-base/85 p-2 text-white" aria-hidden="true">
+                <ArrowUpRight className="size-4" />
+              </span>
             </div>
           </div>
         ) : (

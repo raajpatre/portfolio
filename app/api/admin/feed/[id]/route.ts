@@ -13,6 +13,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   try {
     const body = await request.json();
     const parsedData = feedUpdateSchema.parse(body);
+    if (parsedData.photos && !parsedData.photo_crops) parsedData.photo_crops = [];
 
     const { data, error } = await adminClient
       .from('feed_entries')

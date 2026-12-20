@@ -12,6 +12,7 @@
    - Create a new project in your Supabase dashboard.
    - Go to the SQL Editor and run the queries found in `SUPABASE_MIGRATION.sql` to initialize the database schema and RLS policies.
    - Run [`battle_log_photos.sql`](supabase/migrations/battle_log_photos.sql) and [`battle_log_categories.sql`](supabase/migrations/battle_log_categories.sql) once per database in the SQL Editor. For an existing database, apply any pending migrations on their own.
+   - Run [`battle_log_photo_crops.sql`](supabase/migrations/battle_log_photo_crops.sql) after `battle_log_photos.sql` to enable per-photo framing.
    - Get the URL, Anon Key, and Service Role Key from Project Settings > API and add them to `.env.local`.
 
 3. **Cloudinary Setup**:
