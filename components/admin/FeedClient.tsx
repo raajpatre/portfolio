@@ -388,10 +388,10 @@ export default function FeedClient({ initialFeed }: { initialFeed: FeedEntry[] }
                 </fieldset>
               </div>
 
-              <div className="shrink-0 px-6 py-4 border-t border-border-pixel">
+              <div className="relative z-10 shrink-0 border-t border-border-pixel bg-bg-base px-6 py-4">
                 {error && <p role="alert" className="mb-3 text-sm text-accent-red">{error}</p>}
                 <div className="flex justify-end gap-3">
-                  <Button type="button" onClick={closeModal} disabled={loading} className="bg-transparent border border-border-pixel hover:bg-border-pixel/30">Cancel</Button>
+                  <Button type="button" onClick={closeModal} disabled={loading} className="border border-border-pixel bg-transparent text-text-primary hover:bg-border-pixel/30">Cancel</Button>
                   <Button type="submit" disabled={loading} className="bg-accent-violet text-bg-base hover:bg-accent-violet/90">
                     {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     <span aria-live="polite">{uploadProgress || (loading ? "Saving…" : editingEntry ? "Save Changes" : "Add Entry")}</span>
