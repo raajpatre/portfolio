@@ -203,6 +203,17 @@ export default function AboutAdminClient({ initial }: Props) {
     const faction: FactionDraft = { draftId: crypto.randomUUID(), org: "", cls: "violet", roles: [createRole()] };
     changeFactions((current) => [...current, faction]);
   };
+  const moveFaction = (id: string, position: number) => {
+    changeFactions((current) => {
+      const index = current.findIndex((faction) => faction.draftId === id);
+      if (index < 0 || index === position || position < 0 || position >= current.length) return current;
+
+      const reordered = [...current];
+      const [faction] = reordered.splice(index, 1);
+      reordered.splice(position, 0, faction);
+      return reordered;
+    });
+  };
   const updateFaction = (id: string, update: (faction: FactionDraft) => FactionDraft) =>
     changeFactions((current) => current.map((faction) => faction.draftId === id ? update(faction) : faction));
   const updateRoles = (factionId: string, update: (roles: RoleDraft[]) => RoleDraft[]) =>
@@ -408,6 +419,33 @@ export default function AboutAdminClient({ initial }: Props) {
 
         {/* CHAPTER 03 — FACTIONS */}
         <Section title="Chapter 03 · Factions" subtitle="Add every position under its organization. Roles appear in the order you enter them.">
+          {factions.length > 1 && (
+            <fieldset disabled={loading} className="min-w-0 rounded-sm border border-border-pixel bg-bg-base/60 px-4 pb-2 pt-1">
+              <legend className="px-1.5 text-sm font-bold text-text-primary">Display order</legend>
+              <p className="mb-1 text-xs text-text-muted">Position 1 appears first on the About page. Save all changes to apply the order.</p>
+              <ol role="list" className="divide-y divide-border-pixel">
+                {factions.map(({ draftId, org }, index) => {
+                  const name = org.trim() || `New faction ${index + 1}`;
+
+                  return (
+                    <li key={draftId} className="flex items-center justify-between gap-3 py-2">
+                      <span className="min-w-0 break-words text-sm text-text-primary">{name}</span>
+                      <select
+                        aria-label={`Display position for ${name}`}
+                        className="shrink-0 rounded-sm border border-border-pixel bg-bg-base px-2 py-1.5 text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-violet"
+                        value={index}
+                        onChange={(event) => moveFaction(draftId, Number(event.currentTarget.value))}
+                      >
+                        {factions.map(({ draftId: optionId }, position) => (
+                          <option key={optionId} value={position}>Position {position + 1}</option>
+                        ))}
+                      </select>
+                    </li>
+                  );
+                })}
+              </ol>
+            </fieldset>
+          )}
           {factions.map(({ draftId, org, cls, logo, roles }) => (
             <fieldset key={draftId} disabled={loading} className="min-w-0 space-y-4 rounded-sm border border-border-pixel bg-bg-base/60 p-4">
               <legend className="px-1.5 text-sm font-bold text-text-primary">{org.trim() || "New faction"}</legend>

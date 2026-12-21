@@ -579,59 +579,20 @@
 }
 
 /* Chapter 3 — Factions */
-.cs-factions-row {
+.cs-factions-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(16px, 2.5vw, 28px);
-  padding: 2px 2px 14px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scroll-padding-inline: 2px;
-  scrollbar-color: #535978 #151834;
-  scrollbar-width: thin;
+  max-inline-size: 960px;
+  margin-inline: auto;
 }
-.cs-factions-row > li { min-width: 0; scroll-snap-align: start; }
-.cs-factions-gallery[data-scroll-desktop] .cs-factions-row {
-  grid-template-columns: none;
-  grid-auto-flow: column;
-  grid-auto-columns: min(46%, 480px);
-}
-@media (max-width: 700px) {
-  .cs-factions-row { grid-template-columns: minmax(0, 1fr); }
-  .cs-factions-gallery[data-scroll-mobile] .cs-factions-row {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: min(88%, 440px);
+@media (width > 700px) {
+  .cs-factions-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: clamp(32px, 5vw, 64px);
   }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .cs-factions-row { scroll-behavior: smooth; }
-}
-.cs-factions-controls {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.cs-factions-controls button {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid #44496a;
-  border-radius: 4px;
-  background: #12152b;
-  color: #e8e8f0;
-  cursor: pointer;
-}
-.cs-factions-controls button:hover:not([aria-disabled="true"]) { background: #1a1e38; }
-.cs-factions-controls button[aria-disabled="true"] { opacity: 0.45; cursor: default; }
-.cs-factions-controls button:focus-visible,
-.cs-factions-row:focus-visible {
-  outline: 2px solid #a695ff;
-  outline-offset: 2px;
+  .cs-factions-list > li:nth-child(even) { margin-block-start: 32px; }
 }
 .cs-faction {
   --faction-color: #a695ff;

@@ -2,7 +2,6 @@ import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import type { CSSProperties } from "react";
 import { AboutClient } from "@/components/public/AboutClient";
-import { FactionGallery } from "@/components/public/FactionGallery";
 import { getAboutContent } from "@/data/about";
 import { defaultSchoolGuilds, FACTION_COLOR_HEX, GUILD_SLOTS, type FactionEntry, type GuildEntry, type GuildSlot, type StatCategory } from "@/data/about-types";
 import { formatFactionDuration } from "@/lib/factions";
@@ -287,13 +286,13 @@ export default async function AboutPage() {
           </div>
           <div className="cs-chapter-inner">
             {factions.length > 0 ? (
-              <FactionGallery count={factions.length}>
+              <ol className="cs-factions-list" role="list" aria-label="Factions">
                 {factions.map((faction) => (
                   <li key={faction.org}>
                     <FactionCard faction={faction} />
                   </li>
                 ))}
-              </FactionGallery>
+              </ol>
             ) : (
               <EmptyHint label="No factions yet" />
             )}
