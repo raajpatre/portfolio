@@ -1,21 +1,10 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { ExternalLink, Github } from "lucide-react";
+import { projectPath, type ProjectData } from "@/lib/projects";
 import { cn, optimizeCloudinaryUrl } from "@/lib/utils";
-
-export interface ProjectData {
-  id: string;
-  title: string;
-  tagline: string;
-  description: string;
-  stack: string[];
-  live_url: string | null;
-  repo_url: string | null;
-  screenshots: string[];
-  status: "shipped" | "in_progress";
-  featured: boolean;
-}
 
 interface ProjectCardProps {
   project: ProjectData;
@@ -28,6 +17,7 @@ export function ProjectCard({ project, className, priority = false, onOpen }: Pr
   const isLegendary = project.featured;
   const isShipped = project.status === "shipped";
   const photoCount = project.screenshots?.length ?? 0;
+  const href = projectPath(project);
 
   return (
     <article
@@ -60,14 +50,12 @@ export function ProjectCard({ project, className, priority = false, onOpen }: Pr
         </span>
       )}
 
-      {/* Cover image — clickable, opens modal */}
       {photoCount > 0 ? (
-        <button
-          type="button"
-          onClick={onOpen}
-          title="Open quest details"
+        <Link
+          href={href}
+          aria-label={`View ${project.title}`}
           className={cn(
-            "relative aspect-video border-b overflow-hidden cursor-pointer text-left w-full",
+            "relative block aspect-video border-b overflow-hidden w-full",
             isLegendary ? "border-accent-gold/40" : "border-border-pixel"
           )}
           style={{
@@ -103,7 +91,7 @@ export function ProjectCard({ project, className, priority = false, onOpen }: Pr
               ▸ {photoCount} PHOTOS
             </span>
           )}
-        </button>
+        </Link>
       ) : (
         <div
           className={cn(
@@ -139,7 +127,9 @@ export function ProjectCard({ project, className, priority = false, onOpen }: Pr
       {/* Title + tagline */}
       <div className="px-4 pt-1 pb-1">
         <h3 className="font-mono text-[17px] font-bold text-text-primary tracking-[0.01em] mb-1 line-clamp-1">
-          {project.title}
+          <Link href={href} className="hover:text-accent-gold hover:underline">
+            {project.title}
+          </Link>
         </h3>
         <p className="font-mono text-xs text-text-muted italic line-clamp-2 min-h-[34px] leading-[1.55]">
           {project.tagline}
@@ -194,13 +184,19 @@ export function ProjectCard({ project, className, priority = false, onOpen }: Pr
             </a>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onOpen}
-          className="font-pixel text-[7px] text-text-muted hover:text-accent-gold transition-colors cursor-pointer tracking-[0.08em]"
-        >
-          INSPECT →
-        </button>
+        {onOpen ? (
+          <button
+            type="button"
+            onClick={onOpen}
+            className="font-pixel text-[7px] text-text-muted hover:text-accent-gold transition-colors cursor-pointer tracking-[0.08em]"
+          >
+            INSPECT →
+          </button>
+        ) : (
+          <Link href={href} className="font-pixel text-[7px] text-text-muted hover:text-accent-gold transition-colors tracking-[0.08em]">
+            VIEW PROJECT →
+          </Link>
+        )}
       </div>
     </article>
   );

@@ -2,7 +2,8 @@
 
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ProjectCard, ProjectData } from "./ProjectCard";
+import { ProjectCard } from "./ProjectCard";
+import type { ProjectData } from "@/lib/projects";
 import { QuestDetailModal } from "./QuestDetailModal";
 import { cn } from "@/lib/utils";
 

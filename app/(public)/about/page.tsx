@@ -7,20 +7,14 @@ import { getAboutContent } from "@/data/about";
 import { defaultSchoolGuilds, FACTION_COLOR_HEX, GUILD_SLOTS, type FactionEntry, type GuildEntry, type GuildSlot, type StatCategory } from "@/data/about-types";
 import { formatFactionDuration } from "@/lib/factions";
 import { getOrganizationLogoSrc } from "@/lib/organization-logos";
+import { pageMetadata } from "@/lib/site";
 
 export const revalidate = 60;
-
-export async function generateMetadata() {
-  const { origin } = await getAboutContent();
-  const desc =
-    origin.class && origin.bio
-      ? `${origin.class} · LVL ${origin.level} — ${origin.bio.slice(0, 120)}…`
-      : "About Raaj Patre";
-  return {
-    title: "About | Raaj Patre",
-    description: desc,
-  };
-}
+export const metadata = pageMetadata(
+  "/about",
+  "About Raaj Patre — Experience, Skills & Résumé",
+  "Read about Raaj Patre’s background in full-stack development, education, technical skills, and experience. Download his résumé.",
+);
 
 // ─── Guild crest (8x8 pixel shield) ───────────────────────────────────
 const CREST_GRID = [

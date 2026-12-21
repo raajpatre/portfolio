@@ -1,8 +1,13 @@
 import { createClient } from "@/lib/supabase/server";
 import { AchievementGrid } from "@/components/public/AchievementGrid";
+import { pageMetadata } from "@/lib/site";
 
 export const revalidate = 60;
-export const metadata = { title: "Achievement Cabinet | Raaj Patre" };
+export const metadata = pageMetadata(
+  "/certificates",
+  "Certificates & Achievements | Raaj Patre",
+  "Explore Raaj Patre’s certificates and achievements, with issuing organizations, dates, and credential links where available.",
+);
 
 export default async function CertificatesPage() {
   const supabase = createClient();

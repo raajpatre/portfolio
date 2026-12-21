@@ -34,7 +34,7 @@ Before clicking Deploy, open the **Environment Variables** section and add **ALL
 
 ## 5. Add Custom Domain
 1. In the Vercel project dashboard, go to **Settings** > **Domains**.
-2. Enter your custom domain (e.g., `raaj.me`) and click **Add**.
+2. Enter `raajpatre.me` and click **Add**.
 3. Vercel will provide DNS records (usually an `A` record pointing to `76.76.21.21` or a `CNAME` pointing to `cname.vercel-dns.com`).
 
 ## 6. Configure DNS at Registrar
@@ -44,4 +44,5 @@ Before clicking Deploy, open the **Environment Variables** section and add **ALL
 
 ## 7. Verification
 1. Vercel will automatically provision an SSL certificate once DNS is verified.
-2. Visit `https://raaj.me` and verify that `www.raaj.me` redirects correctly to your apex domain (or vice-versa, depending on your Vercel settings).
+2. Visit `https://raajpatre.me` and verify that it serves the portfolio. If `www.raajpatre.me` is configured, verify that it redirects to the apex domain.
+3. Check `https://raajpatre.me/sitemap.xml` and submit it in the Google Search Console property for `raajpatre.me`.

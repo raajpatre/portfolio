@@ -1,8 +1,14 @@
 import { createClient } from "@/lib/supabase/server";
 import { HomeClient } from "@/components/public/HomeClient";
 import { getAboutContent } from "@/data/about";
+import { pageMetadata } from "@/lib/site";
 
 export const revalidate = 60;
+export const metadata = pageMetadata(
+  "/",
+  "Raaj Patre — Full-Stack Developer Portfolio",
+  "Explore Raaj Patre’s full-stack web projects, open-source work, certificates, and developer updates in a pixel-art portfolio.",
+);
 
 export default async function Home() {
   const supabase = createClient();

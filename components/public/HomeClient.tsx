@@ -5,7 +5,7 @@ import { WelcomeScreen } from "./WelcomeScreen";
 import { Hero } from "./Hero";
 import { FeaturedProjects } from "./FeaturedProjects";
 import { HUD } from "./HUD";
-import { ProjectData } from "./ProjectCard";
+import type { ProjectData } from "@/lib/projects";
 import type { FactionEntry, GuildEntry, OriginData, SaveFileData } from "@/data/about-types";
 
 interface HomeClientProps {

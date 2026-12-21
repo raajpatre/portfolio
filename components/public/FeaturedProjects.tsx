@@ -1,8 +1,9 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ProjectCard, ProjectData } from "./ProjectCard";
+import { ProjectCard } from "./ProjectCard";
 import Link from "next/link";
+import type { ProjectData } from "@/lib/projects";
 
 interface FeaturedProjectsProps {
   projects: ProjectData[];

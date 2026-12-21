@@ -1,6 +1,11 @@
 import { ContactCard } from "@/components/public/ContactCard";
+import { pageMetadata } from "@/lib/site";
 
-export const metadata = { title: "Send a Raven | Raaj Patre" };
+export const metadata = pageMetadata(
+  "/contact",
+  "Contact Raaj Patre — Full-Stack Developer",
+  "Get in touch with Raaj Patre about software development roles, collaborations, or project inquiries.",
+);
 
 export default function ContactPage() {
   return (

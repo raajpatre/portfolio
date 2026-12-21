@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Github, ExternalLink, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ProjectData } from "./ProjectCard";
+import Link from "next/link";
+import { projectPath, type ProjectData } from "@/lib/projects";
 import { optimizeCloudinaryUrl } from "@/lib/utils";
 
 interface Props {
@@ -226,6 +227,13 @@ export function QuestDetailModal({ project, onClose }: Props) {
                     {project.description}
                   </div>
                 )}
+                <Link
+                  href={projectPath(project)}
+                  onClick={onClose}
+                  className="self-start text-xs text-accent-gold hover:underline"
+                >
+                  View full project page →
+                </Link>
 
                 <h4 className="font-pixel text-[8px] text-text-muted tracking-[0.12em] mt-1.5 mb-0">
                   STACK

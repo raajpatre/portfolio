@@ -1,9 +1,14 @@
 import { createClient } from "@/lib/supabase/server";
 import { QuestBoard } from "@/components/public/QuestBoard";
 import { CrossedSwords } from "@/components/public/CrossedSwords";
+import { pageMetadata } from "@/lib/site";
 
 export const revalidate = 60;
-export const metadata = { title: "Quest Board | Raaj Patre" };
+export const metadata = pageMetadata(
+  "/projects",
+  "Software Projects · Quest Board | Raaj Patre",
+  "Browse Raaj Patre’s shipped and in-progress software projects. Read how they were built and explore screenshots, source code, and live demos where available.",
+);
 
 export default async function ProjectsPage() {
   const supabase = createClient();
@@ -60,7 +65,7 @@ export default async function ProjectsPage() {
               QUEST BOARD
             </h1>
             <p className="font-mono text-[13px] text-text-muted">
-              Active missions. Shipped builds. Work in progress.
+              Software projects, from shipped builds to work in progress.
             </p>
           </div>
           <CrossedSwords flip />

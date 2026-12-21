@@ -1,8 +1,13 @@
 import { createClient } from "@/lib/supabase/server";
 import { BattleLog } from "@/components/public/BattleLog";
+import { pageMetadata } from "@/lib/site";
 
 export const revalidate = 60;
-export const metadata = { title: "Battle Log | Raaj Patre" };
+export const metadata = pageMetadata(
+  "/feed",
+  "Developer Updates · Battle Log | Raaj Patre",
+  "Follow Raaj Patre’s project launches, open-source contributions, events, and milestones in the Battle Log.",
+);
 
 export default async function FeedPage() {
   const supabase = createClient();
